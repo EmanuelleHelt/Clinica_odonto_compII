@@ -1,0 +1,159 @@
+is_global = true
+build_property.TargetFramework = net8.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = Clinica
+build_property.RootNamespace = Clinica
+build_property.ProjectDir = C:\Users\USER\Desktop\Clinica_odonto_compII\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 8.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = C:\Users\USER\Desktop\Clinica_odonto_compII
+build_property._RazorSourceGeneratorDebug = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/AdicionarCid.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xBZGljaW9uYXJDaWQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/AdicionarConsultorio.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xBZGljaW9uYXJDb25zdWx0b3Jpby5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/AdicionarConvenio.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xBZGljaW9uYXJDb252ZW5pby5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/AdicionarUsuario.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xBZGljaW9uYXJVc3VhcmlvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/Administracao.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xBZG1pbmlzdHJhY2FvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Administracao/Register.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5pc3RyYWNhb1xSZWdpc3Rlci5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Home/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Home/Privacy.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxQcml2YWN5LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Login/Login.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTG9naW5cTG9naW4uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/AdicionarRemedio.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEFkaWNpb25hclJlbWVkaW8uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/AlterarConsulta.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEFsdGVyYXJDb25zdWx0YS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/AlterarPaciente.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEFsdGVyYXJQYWNpZW50ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/Atestado.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEF0ZXN0YWRvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/AtestadoPart.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEF0ZXN0YWRvUGFydC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/InterfaceMedico1.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEludGVyZmFjZU1lZGljbzEuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/InterfaceMedicoPaciente.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXEludGVyZmFjZU1lZGljb1BhY2llbnRlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/Nome.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXE5vbWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/PedidoExame.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFBlZGlkb0V4YW1lLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/PedidoExamePart.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFBlZGlkb0V4YW1lUGFydC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/Receituario.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFJlY2VpdHVhcmlvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/VerAtestado.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFZlckF0ZXN0YWRvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/VerPedidoExame.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFZlclBlZGlkb0V4YW1lLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Medico/VerReceituario.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWVkaWNvXFZlclJlY2VpdHVhcmlvLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/AdicionarConsulta.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxBZGljaW9uYXJDb25zdWx0YS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/AdicionarPaciente.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxBZGljaW9uYXJQYWNpZW50ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/AlterarConsultas.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxBbHRlcmFyQ29uc3VsdGFzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/AlterarPacientes.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxBbHRlcmFyUGFjaWVudGVzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/ExcluirConsultas.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxFeGNsdWlyQ29uc3VsdGFzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/ExcluirPacientes.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxFeGNsdWlyUGFjaWVudGVzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Secretaria/SecretariaRecepcao.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2VjcmV0YXJpYVxTZWNyZXRhcmlhUmVjZXBjYW8uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Shared/Error.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEVycm9yLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Shared/_ValidationScriptsPartial.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9WYWxpZGF0aW9uU2NyaXB0c1BhcnRpYWwuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/_ViewStart.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdTdGFydC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[c:/Users/USER/Desktop/Clinica_odonto_compII/Views/Shared/_Layout.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9MYXlvdXQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = b-8hmezk2kpu

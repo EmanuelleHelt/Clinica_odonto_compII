@@ -1,0 +1,272 @@
+﻿<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+<div>
+    <h1><b>Interface do Médico</b></h1>
+</div>
+<link rel="stylesheet" href="~/Content/Site.css">
+<br />
+@{ 
+    var Consulta = ViewBag.Consulta;
+}
+<ul class="nav nav-tabs" id="myTab" role="tablist">
+
+    <li class="nav-item">
+        <a class="nav-link" style="color: white;background-color:#0B5345" data-toggle="tab" href="#perfil" role="tab" aria-controls="profile" aria-selected="false">Informações do Paciente</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" style=" color: white;background-color:#0B5345" data-toggle="tab" href="#cons" role="tab" aria-controls="cons" aria-selected="false">Consultas do Paciente</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" style=" color: white;background-color:#0B5345" data-toggle="tab" href="#contato" role="tab" aria-controls="contact" aria-selected="false">Receituarios do Paciente</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" style=" color: white;background-color:#0B5345" data-toggle="tab" href="#exame" role="tab" aria-controls="exame" aria-selected="false">Pedidos de Exame do Paciente</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" style=" color: white;background-color:#0B5345" data-toggle="tab" href="#atestado" role="tab" aria-controls="atestado" aria-selected="false">Atestados do Paciente</a>
+    </li>
+</ul>
+<div class="tab-content" id="myTabContent">
+    <div class="tab-pane fade" id="perfil" role="tabpanel" aria-labelledby="profile-tab">
+        <h2 style="font-family: Impact; color: #0B5345; text-decoration:underline">Ficha do Paciente: </h2>
+        <table class="table table-bordered" id="nome">
+            <tr>
+                <th> Nome do Paciente</th>
+                <th> CPF do Paciente </th>
+                <th> Idade </th>
+                <th> Sexo </th>
+                <th> ABO </th>
+                <th> Nacionalidade</th>
+                <th> Peso </th>
+                <th> Altura </th>
+                <th> </th>
+            </tr>
+            <tr>
+                @foreach (var item in ViewBag.Paciente)
+                {
+                    if (item.ID_PACIENTE == Consulta.ID_PACIENTE)
+                    {
+                        <td>@item.NOME_PACIENTE</td>
+                        <td>@item.CPF</td>
+                        <td>@item.IDADE</td>
+                        <td>@item.SEXO_BIOLOGICO</td>
+                        <td>@item.SANGUE</td>
+                        <td>@item.NACIONALIDADE</td>
+                        <td>@item.PESO</td>
+                        <td>@item.ALTURA</td>
+                        <td><a href="~/Medico/AlterarPaciente/@item.ID_PACIENTE" style="color: #0B5345"> Alterar Dados do Paciente </a></td>
+                    }
+                }
+            </tr>
+        </table>
+        <div align="center">
+            <form action="~/Medico/SalvarConsultas" method="post">
+                <input type="hidden" value="@Consulta.ID_CONSULTA" id="id_consulta" name="id_consulta" class="form-control" required />
+                <div class="col-12">
+                    <h2 style="font-family: Impact; color: #0B5345; text-decoration:underline">Prontuário: </h2>
+                    <textarea style="width:600px; height:200px;" id="prontuario" name="prontuario" required></textarea>
+                    <input type="hidden" value="@Consulta.NOME_PACIENTE" id="nome_paciente" name="nome_paciente" class="form-control" required />
+                    <input type="hidden" value="@Consulta.ID_PACIENTE" id="id_paciente" name="id_paciente" class="form-control" required />
+                    <input type="hidden" value="@Consulta.NOME_MEDICO" id="nome_medico" name="nome_medico" class="form-control" required>
+                    <input type="hidden" value="@Consulta.DATA_CONSULTA" id="data_consulta" name="data_consulta" class="form-control" required />
+                    <input type="hidden" value="@Consulta.DESCRICAO" id="descricao" name="descricao" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CPF_MEDICO" id="cpf_medico" name="cpf_medico" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CRM" id="crm" name="crm" class="form-control" required />
+                    <input type="hidden" value="false" id="status_consulta" name="status_consulta" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CPF" id="cpf" name="cpf" class="form-control" required />
+                </div>
+                <br />
+                <button type="submit" style="background-color: #0B5345; color:white"> Adicionar Prontuário e Encerrar Consulta </button>
+            </form>
+        </div>
+        <a href="~/Medico/AlterarConsulta/@Consulta.ID_PACIENTE" style="color: #0B5345"> Adicionar Prontuário </a>
+    </div>
+
+    <div class="tab-pane fade" id="cons" role="tabpanel" aria-labelledby="profile-tab">
+        <div align="right">
+            <b>
+                Procure a Consulta:
+                <input id="rec" type="text" placeholder="Procure aqui">
+            </b>
+        </div>
+        <table class="table table-bordered" id="receituario">
+
+            <tbody id="const">
+                <tr>
+                    <th> Número da Consulta </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> Data </th>
+                    <th> </th>
+                </tr>
+                @foreach (var item in ViewBag.Receituario)
+                {
+                    if (item.ID_PACIENTE == Consulta.ID_PACIENTE)
+                    {
+                        <tr>
+                            <td>@item.ID_RECEITUARIO</td>
+                            <td>@item.NOME_MEDICO</td>
+                            <td>@item.DATA_CRIACAO_RECEITUARIO</td>
+                            <td><a href="~/Medico/VerReceituario/@item.ID_RECEITUARIO">Ver Receituário</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="tab-pane fade" id="contato" role="tabpanel" aria-labelledby="contact-tab">
+        <br />
+        <div align="right">
+            <b>
+                Procure o Receituário:
+                <input id="rec" type="text" placeholder="Procure aqui">
+            </b>
+        </div>
+        <table class="table table-bordered" id="receituario">
+
+            <tbody id="rec">
+                <tr>
+                    <th> Número do Receituário </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> Data </th>
+                    <th> </th>
+                </tr>
+                @foreach (var item in ViewBag.Receituario)
+                {
+                    if (item.ID_PACIENTE == Consulta.ID_PACIENTE)
+                    {
+                        <tr>
+                            <td>@item.ID_RECEITUARIO</td>
+                            <td>@item.NOME_MEDICO</td>
+                            <td>@item.DATA_CRIACAO_RECEITUARIO</td>
+                            <td><a href="~/Medico/VerReceituario/@item.ID_RECEITUARIO">Ver Receituário</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        <br />
+        <a class="button" style="border-radius:8px; float:right" href="/Medico/Receituario">Adicionar Receituário</a>
+    </div>
+
+    <div class="tab-pane fade" id="exame" role="tabpanel" aria-labelledby="exame-tab">
+        <br />
+        <div align="right">
+            <b>
+                Procure o Pedido de Exame:
+                <input id="ped" type="text" placeholder="Procure aqui">
+            </b>
+        </div>
+
+        <table class="table table-bordered" id="exame">
+
+
+            <tbody id="ped">
+                <tr>
+                    <th> Número do Pedido de Exame </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> Data </th>
+                    <th> </th>
+                </tr>
+                @foreach (var item in ViewBag.PedidoExame)
+                {
+                    if (item.ID_PACIENTE == Consulta.ID_PACIENTE)
+                    {
+                        <tr>
+                            <td>@item.ID_PEDIDO_DE_EXAME</td>
+                            <td>@item.NOME_MEDICO</td>
+                            <td id="ped">@item.DATA_CRIACAO_PEDIDO</td>
+                            <td><a href="~/Medico/VerPedidoExame/@item.ID_RECEITUARIO">Ver Receituário</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        <a class="button" style="border-radius:8px; float:right" href="/Medico/VerPedidoExame/">Ver Pedido de Exame</a>
+        <p style="float:right">.              .</p>
+        <a class="button" style="border-radius:8px; float:right" href="/Medico/PedidoExame">Adicionar Pedido de Exame</a>
+        <br />
+    </div>
+
+    <div class="tab-pane fade" id="atestado" role="tabpanel" aria-labelledby="atestado-tab">
+        <br />
+        <div align="right">
+            <b>
+                Procure o Atestado:
+                <input id="ates" type="text" placeholder="Procure aqui">
+            </b>
+        </div>
+
+        <table class="table table-bordered" id="atestado">
+            <tbody id="ped">
+                <tr>
+                    <th> Número do Atestado </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> Data </th>
+                    <th> </th>
+                </tr>
+                @foreach (var item in ViewBag.Atestado)
+                {
+                    if (item.ID_PACIENTE == Consulta.ID_PACIENTE)
+                    {
+                        <tr>
+                            <td>@item.ID_ATESTADO</td>
+                            <td>@item.NOME_MEDICO</td>
+                            <td id="ped">@item.DATA_CRIACAO_ATESTADO</td>
+                            <td><a href="~/Medico/VerAtestado/@item.ID_RECEITUARIO">Ver Receituário</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        <br />
+        <a class="button" style="border-radius:8px; float:right" href="/Medico/VerAtestado/">Ver Atestado</a>
+        <p style="float:right">.              .</p>
+        <a class="button" style="border-radius:8px; float:right" href="/Medico/Atestado">Adicionar Atestado</a>
+    </div>
+
+    <script id="sdadasdiasdgaifgiasu">
+
+        $(document).ready(function () {
+            $("#const").on("keyup", function () {
+                var value = $(this).val().toLowerCase();
+                $("#const tr").filter(function () {
+                    $(this).toggle($(this).text()
+                        .toLowerCase().indexOf(value) > -1)
+                });
+            });
+        });
+        $(document).ready(function () {
+            $("#rec").on("keyup", function () {
+                var value = $(this).val().toLowerCase();
+                $("#rec tr").filter(function () {
+                    $(this).toggle($(this).text()
+                        .toLowerCase().indexOf(value) > -1)
+                });
+            });
+        });
+        $(document).ready(function () {
+            $("#ates").on("keyup", function () {
+                var value = $(this).val().toLowerCase();
+                $("#ates tr").filter(function () {
+                    $(this).toggle($(this).text()
+                        .toLowerCase().indexOf(value) > -1)
+                });
+            });
+        });
+        $(document).ready(function () {
+            $("#ped").on("keyup", function () {
+                var value = $(this).val().toLowerCase();
+                $("#ped tr").filter(function () {
+                    $(this).toggle($(this).text()
+                        .toLowerCase().indexOf(value) > -1)
+                });
+            });
+        });
+
+    </script>
+    <br />
+</div>
+
+
+

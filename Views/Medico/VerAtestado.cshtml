@@ -1,0 +1,69 @@
+﻿<!DOCTYPE html>
+<html>
+<body>
+    <div>
+        <br />
+        <br />
+        @{ 
+            var Atestado = ViewBag.Atestado;
+        }
+        <br />
+        <form action=".">
+            @foreach (var item in ViewBag.Consultorio)
+            {
+                <h3 style="font-family: Impact; color: #0B5345;">Consultório @item.NOME_CONSULTORIO</h3>
+
+            }
+            <hr>
+            <table class="table table-bordered" id="atestado" cellspacing="10" cellpadding="4">
+
+                <tr>
+                    <th> Número de ID do Atestado </th>
+                    <th> Data </th>
+                </tr>
+
+                <tr>
+                    <td>@Atestado.ID_ATESTADO</td>
+                    <td>@Atestado.DATA_EDICAO_ATESTADO</td>
+                </tr>
+
+
+                <tr>
+                    <th> Nome do(a) Paciente </th>
+                    <th> CPF do(a) Paciente </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> CPF do(a) Médico(a) </th>
+                    <th> CRM do(a) Médico(a) </th>
+                </tr>
+
+                <tr>
+                    <td>@Atestado.NOME_PACIENTE</td>
+                    <td>@Atestado.CPF</td>
+                    <td>@Atestado.NOME_MEDICO</td>
+                    <td>@Atestado.CPF_MEDICO</td>
+                    <td>@Atestado.CRM</td>
+                </tr>
+
+
+                <tr>
+                    <th> Motivo do Atestado</th>
+                    <th> Dias do Atestado</th>
+                </tr>
+
+                <tr>
+                    <td>@Atestado.MOTIVO_ATESTADO</td>
+                    <td>@Atestado.DIAS_ATESTADO</td>
+                </tr>
+            </table>
+            <hr>
+            @foreach (var item in ViewBag.Consultorio)
+            {
+                <h5 style="font-family: Impact; color: #0B5345;">CPF/CNPJ N°: @item.CPF_CNPJ,   CEP N°: @item.CEP,   Telefone N°: @item.TELEFONE,   E-mail de contato: @item.EMAIL</h5>
+            }
+        </form>
+    </div>
+    <div class="hidden-print">
+        <a class="button" style="border-radius:8px; float:right" href="javascript:window.print()"> Imprimir</a>
+    </div>
+</body>
+</html>

@@ -1,0 +1,180 @@
+﻿<body class="bg-light">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
+    <div class="container min-vh-100 d-flex flex-column justify-content-center">
+        <div>
+            <h1><b>Interface do Administrador</b></h1>
+        </div>
+
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link" style="color: white;background-color:#0B5345" data-toggle="tab" href="#home" role="tab" aria-controls="home" aria-selected="true">Dados do Consultório</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" style="color: white;background-color:#0B5345" data-toggle="tab" href="#movimentacao" role="tab" aria-controls="profile" aria-selected="false">Movimentação</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" style="color: white;background-color:#0B5345" data-toggle="tab" href="#perfil" role="tab" aria-controls="profile" aria-selected="false">Usuários</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" style="color: white;background-color:#0B5345" data-toggle="tab" href="#n" role="tab" aria-controls="profile" aria-selected="false">Convénios</a>
+            </li>
+            
+        </ul>
+        <div class="tab-content" id="myTabContent">
+            <div class="tab-pane fade" id="home" role="tabpanel" aria-labelledby="home-tab">
+
+                <table class="table table-bordered">
+
+                    <tr>
+                        <th> Nome do Consultório </th>
+                        <th> CEP</th>
+                        <th> Telefone </th>
+                        <th> Email </th>
+                        <th> CPF_CNPJ </th>
+                        <th> </th>
+                    </tr>
+                    @foreach (var item in ViewBag.Consultorio)
+                    {
+                        <tr>
+                            <td> @item.NOME_CONSULTORIO</td>
+                            <td> @item.CEP </td>
+                            <td> @item.TELEFONE </td>
+                            <td> @item.EMAIL </td>
+                            <td> @item.CPF_CNPJ </td>
+                            <td> <button style="width:80px"> Editar </button>                      <button style="width: 80px; background-color: #0B5345; color:white"> Excluir </button> </td>
+                        </tr>
+                    }
+                </table>
+                <a class="button" style="border-radius:8px; float:right" href="~/Administracao/AdicionarConsultorio">Adicionar Informações do Consultório</a>
+            </div>
+
+            <div class="tab-pane fade" id="movimentacao" role="tabpanel" aria-labelledby="home-tab">
+
+                <div class="row my-2">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-body">
+                                <canvas id="chBar" height="100">
+                                </canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <script>
+                    var colors = ['#0B5345', '#17b595'];
+                    var legends = ['Consultas'];
+                    var chBar = document.getElementById("chBar");
+                    var chartData = {
+
+                        labels: [
+                             @foreach (var item in ViewBag.Consulta)
+                             {
+                                 <text>'</text>;
+                                 var b = item.DATA_CONSULTA.ToString("MM/yyyy");
+                                 @b;
+                                 <text>', </text>;
+
+                             }
+                        ],
+                        datasets: [{
+                            data: [
+                        @foreach (var item in ViewBag.Consulta)
+                {
+                            @item.ID_CONSULTA;
+                            var b = ',';
+                            @b;
+                        }
+                            ]
+                            ,
+                            backgroundColor: colors[0], label: ['Número de consultas']
+
+                }]
+            };
+
+            if (chBar) {
+                new Chart(chBar, {
+                    type: 'bar',
+                    data: chartData,
+                    options: {
+                        scales: {
+                            xAxes: [{
+                                barPercentage: 0.99,
+                                categoryPercentage: 0.5
+                            }],
+                            yAxes: [{
+                                ticks: {
+                                    beginAtZero: true
+                                }
+                            }]
+                        },
+                        legend: {
+                            display: true,
+                            position: 'bottom'
+                        }
+                    }
+                });
+            }
+
+
+            const logout = document.getElementById(' logout');
+            if (logout) {
+                logout.onclick = function () {
+                    var _hsq = window._hsq = window._hsq || [];
+                    _hsq.push(['revokeCookieConsent']);
+                }
+            }
+
+                </script>
+
+            </div>
+
+            <div class="tab-pane fade" id="perfil" role="tabpanel" aria-labelledby="profile-tab">
+                <table class="table table-bordered">
+
+                    <tr>
+                        <th> Id do Usuário </th>
+                        <th> Email do Usuário</th>
+                        <th> Tipo de Usuário </th>
+                        <th>  </th>
+                    </tr>
+                    @foreach (var item in ViewBag.Usuario)
+                    {
+                        <tr>
+                            <td> <a class="link" href="~/Medico/InterfaceMedicoPaciente">@item.ID_USUARIO &raquo;</a></td>
+                            <td> @item.EMAIL </td>
+                            <td> @item.TIPO_USUARIO </td>
+                            <td> <button style="width:80px"> Editar </button>                      <button style="width: 80px; background-color: #0B5345; color:white"> Excluir </button> </td>
+                        </tr>
+                    }
+                </table>
+                <a class="button" style="border-radius:8px; float:right" href="~/Administracao/AdicionarUsuario">Adicionar Usuário</a>
+            </div>
+            <div class="tab-pane fade" id="n" role="tabpanel" aria-labelledby="profile-tab">
+
+                <table class="table table-bordered">
+
+                    <tr>
+                        <th> Nome do Convénio </th>
+                        <th> Nome Fantasia </th>
+                        <th> Registro ANS  </th>
+                        <th> Status </th>
+                        <th>  </th>
+                    </tr>
+                    @foreach (var item in ViewBag.Convenio)
+                    {
+                        <tr>
+                            <td> <a class="link" href="~/Medico/InterfaceMedicoPaciente">@item.NOME_CONVENIO &raquo;</a></td>
+                            <td> @item.NOME_FANTASIA </td>
+                            <td> @item.REGISTRO_ANS </td>
+                            <td> @item.STATUS </td>
+                            <td> <button style="width:80px"> Editar </button>                      <button style="width: 80px; background-color: #0B5345; color:white"> Excluir </button> </td>
+                        </tr>
+}
+                </table>
+                <a class="button" style="border-radius:8px; float:right" href="~/Administracao/AdicionarConvenio">Adicionar Convénio</a>
+            </div>
+            
+        </div>
+    </div>
+</body>

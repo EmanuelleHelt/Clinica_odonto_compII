@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+</head>
+<body>
+    <link rel="stylesheet" href="~/Content/Site.css">
+    <div>
+        <h1><b>Interface do Médico</b></h1>
+    </div>
+    <meta charset=utf-8 />
+    <table class="table table-bordered">
+
+        <tr>
+            <th> Nome do Paciente </th>
+            <th> Medico(a) </th>
+            <th> Data e Horário </th>
+        </tr>
+        @foreach (var item in ViewBag.Consulta)
+        {
+            if (item.STATUS_CONSULTA == true)
+            {
+                <tr>
+                    <td> <a href="~/Medico/InterfaceMedicoPaciente/@item.ID_CONSULTA"> @item.NOME_PACIENTE &raquo;</a></td>
+                    <td> @item.NOME_MEDICO</td>
+                    <td> @item.DATA_CONSULTA </td>
+                </tr>
+            }
+
+        }
+    </table>
+</body>
+</html>

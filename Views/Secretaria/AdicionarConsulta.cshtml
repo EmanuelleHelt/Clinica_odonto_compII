@@ -1,0 +1,92 @@
+﻿<link rel="stylesheet" href="~/Content/Site.css">
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+</head>
+<body>
+    <div>
+        <form class="row g-3" action="/Secretaria/SalvarConsulta" method="post">
+            <h2 style="font-family: Impact; color: #0B5345">Adicionar Consulta</h2>
+
+            <div class="col-12">
+                <label for="nome_paciente" class="form-label">Nome do Paciente: </label>
+                <select class="form-control form-control-lg" id="nome_paciente" name="nome_paciente" data-live-search="true" onchange="nome()">
+                    <option selected></option>
+                    @foreach (var item in ViewBag.Paciente)
+                    {
+                        <option value="@item.NOME_PACIENTE" data-id="@item.ID_PACIENTE" data-cpf="@item.CPF">@item.NOME_PACIENTE (Cpf n°:@item.CPF)</option>
+                    }
+                </select>
+            </div>
+            <input type="hidden" id="prontuario" name="prontuario" value="N/A"/>
+            <p id="CPF"></p>
+
+            <br />
+            <div class="col-12">
+                <label for="nome_medico" class="form-label">Nome do Medico: </label>
+                <select class="form-control form-control-lg" id="nome_medico" name="nome_medico" data-live-search="true" onchange="nomemedico()">
+                    <option selected></option>
+                    @foreach (var item in ViewBag.Medico)
+                    {
+                        <option value="@item.NOME_MEDICO" data-cpf="@item.CPF_MEDICO" data-crm="@item.CRM">@item.NOME_MEDICO</option>
+                    }
+                </select>
+            </div>
+
+            <p id="CPF_MEDICO"></p>
+
+            <p id="CRM"></p>
+
+            <br />
+
+            <div class="col-12">
+                <label for="descricao" class="form-label">Descrição: </label>
+                <input type="text" id="descricao" name="descricao" class="form-control" required />
+            </div>
+            <input type="hidden" id="status_consulta" value="true" name="status_consulta"/> 
+            <br />
+
+            <div class="col-12">
+                <label for="data_consulta" class="form-label">Data da Consulta: </label>
+                <input type="datetime-local" id="data_consulta" name="data_consulta" class="form-control" required />
+            </div>
+            <p id="ID_PACIENTE" ></p>
+            <div>
+                <br />
+                <button class="btn btn-danger" type="submit"> Salvar</button>
+            </div>
+            <script>
+                function nomemedico() {
+                    var nome_medico = document.getElementById('nome_medico')
+                    var CPF_MEDICO = nome_medico.options[nome_medico.selectedIndex].getAttribute('data-cpf');
+                    var CRM = nome_medico.options[nome_medico.selectedIndex].getAttribute('data-crm');
+
+                    document.getElementById('CPF_MEDICO').innerHTML = '';
+                    document.getElementById('CRM').innerHTML = '';
+
+                    for (var i = 0; i < 1; i++) {
+                        document.getElementById('CPF_MEDICO').innerHTML += ' <div class="col-12"><label for="cpf_medico" class="form-label" > CPF do Médico: </label ><input type="text" id="cpf_medico" name="cpf_medico" value="' + CPF_MEDICO + '" class="form-control" placeholder="' + CPF_MEDICO + '"/></div > ';
+                        document.getElementById('CRM').innerHTML += ' <div class="col-12"><label for="crm" class="form-label">CRM do Médico: </label><input type="text" id="crm" name="crm" value="' + CRM + '"class="form-control" placeholder="' + CRM + '"/></div>';
+
+                    }
+                };
+                function nome() {
+                    var nome_paciente = document.getElementById('nome_paciente')
+                    var CPF = nome_paciente.options[nome_paciente.selectedIndex].getAttribute('data-cpf');
+                    var ID_PACIENTE = nome_paciente.options[nome_paciente.selectedIndex].getAttribute('data-id');
+
+                    document.getElementById('CPF').innerHTML = '';
+                    document.getElementById('ID_PACIENTE').innerHTML = '';
+
+                    for (var i = 0; i < 1; i++) {
+                        document.getElementById('CPF').innerHTML += ' <div class="col-12"><label for="cpf" class="form-label" > CPF do Paciente: </label ><input type="text" id="cpf" name="cpf" value="' + CPF + '" class="form-control" placeholder="' + CPF + '" /></div > ';
+                        document.getElementById('ID_PACIENTE').innerHTML += '<div class="col-12"><input type="hidden" id="id_paciente" value="' + ID_PACIENTE + '" name="id_paciente" class="form-control" /></div>'
+
+                    }
+                };
+            </script>
+        </form>
+    </div>
+</body>
+</html>

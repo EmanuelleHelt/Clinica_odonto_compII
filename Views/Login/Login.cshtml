@@ -1,0 +1,47 @@
+@model TCC.Models.Usuario
+
+<div class="container-login" align="center">
+    <div class="row">
+        <br />
+        <h2 class="fw-bold mb-2 text-uppercase">Entrar no sistema</h2>
+        <p class="text-white-50 mb-5">Por favor entre com seu E-mail e sua senha!</p>
+    </div>
+
+    @if (ViewBag.Erro != null)
+    {
+        <div class="alert alert-danger" role="alert">@ViewBag.Erro</div>
+    }
+
+    <div class="row">
+        <section id="loginForm">
+            @using (Html.BeginForm("Login", "Login", new { ReturnUrl = ViewBag.ReturnUrl }, FormMethod.Post, true, new { @class = "form-horizontal", role = "form" }))
+            {
+                @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+                <div class="form-group form-outline form-white mb-4">
+                    @Html.TextBoxFor(a => a.EMAIL, new { @class = "form-control form-control-lg", placeholder = "Email" })
+                    @Html.ValidationMessageFor(a => a.EMAIL, "", new { @class = "text-danger" })
+                </div>
+                <div class="form-group form-outline form-white mb-4">
+                    @Html.PasswordFor(a => a.SENHA, new { @class = "form-control form-control-lg", placeholder = "Senha" })
+                    @Html.ValidationMessageFor(a => a.SENHA, "", new { @class = "text-danger" })
+                </div>
+                <div class="form-group form-outline form-white mb-4">
+                    <select class="form-control form-control-lg" id="TIPO_USUARIO" name="TIPO_USUARIO">
+                        <option value="1">Recepcionista</option>
+                        <option value="2">Médico</option>
+                        <option value="3">Administrador</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <input type="submit" class="btn btn-success" value="Entrar" />
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@section scripts {
+    <script src="~/Scripts/jquery.validate.min.js"></script>
+    <script src="~/Scripts/jquery.validate.unobtrusive.min.js"></script>
+}

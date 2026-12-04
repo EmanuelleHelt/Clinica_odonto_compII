@@ -1,0 +1,112 @@
+﻿<!DOCTYPE html>
+    <link rel="stylesheet" href="~/Content/Site.css">
+    <html>
+    <head>
+        <meta name="viewport" content="width=device-width" />
+        <title></title>
+    </head>
+    <body>
+        <div>
+            <form class="row g-3" action="~/Medico/SalvarReceituario" method="post">
+                <h2 style="font-family: Impact; color: #0B5345">Receituário:</h2>
+
+                <div class="col-12">
+                    <label for="nome_paciente" class="form-label">Nome do Paciente: </label>
+                    <select class="form-control form-control-lg" id="nome_paciente" data-live-search="true" onchange="nome()">
+                        <option selected></option>
+                        @foreach (var item in ViewBag.Paciente)
+                        {
+                            <option value="@item.NOME_PACIENTE" data-id="@item.ID_PACIENTE" data-cpf="@item.CPF">@item.NOME_PACIENTE (Cpf n°:@item.CPF)</option>
+                        }
+                    </select>
+                </div>
+
+                <p id="CPF"></p>
+
+                <div class="col-12">
+                    <label for="nome_medico" class="form-label">Nome do Medico: </label>
+                    <select class="form-control form-control-lg" id="nome_medico" data-live-search="true" onchange="nomemedico()">
+                        <option selected></option>
+                        @foreach (var item in ViewBag.Medico)
+                        {
+                            <option value="@item.NOME_MEDICO" data-cpf="@item.CPF_MEDICO" data-crm="@item.CRM">@item.NOME_MEDICO</option>
+                        }
+                    </select>
+                </div>
+
+                <p id="CPF_MEDICO"></p>
+
+                <p id="CRM"></p>
+
+                <div class="col-12">
+                    <label for="numero_medicamentos" class="form-label">Número de Medicamentos: </label>
+                    <input type="text" id="numero_medicamentos" name="numero_medicamentos" class="form-control" value="0" oninput="med()" />
+                </div>
+                <br />
+                <p id="medicamentos"></p>
+                <p class="hidden" id="ID"></p>
+                <a style="border-radius: 5px; background-color: #0B5345; color:white; border: none; font-size: 12px;" href="~/Medico/AdicionarRemedio">Adicionar Medicamentos</a>
+                <div class="col-12">
+                    
+                    <br />
+                    <label for="cid" class="form-label">CID: </label>
+                    <select class="form-control form-control-lg" id="cid" data-live-search="true">
+                        <option selected></option>
+                        @foreach (var item in ViewBag.Cid)
+                        {
+                            <option value="@item.CID">@item.CID (Descrição: @item.DESCRICAO)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <input type="hidden" value="@DateTime.Now" id="data_criacao_receituario" name="data_criacao_receituario" class="form-control" />
+                </div>
+
+                <div>
+                    
+                    <br />
+                    <button type="submit"> Salvar Receituário </button>
+                </div>
+            </form>
+        </div>
+        <script type="text/javascript">
+
+                    function nomemedico() {
+                        var nome_medico = document.getElementById('nome_medico')
+                        var CPF_MEDICO = nome_medico.options[nome_medico.selectedIndex].getAttribute('data-cpf');
+                        var CRM = nome_medico.options[nome_medico.selectedIndex].getAttribute('data-crm');
+
+                        document.getElementById('CPF_MEDICO').innerHTML = '';
+                        document.getElementById('CRM').innerHTML = '';
+
+                        for (var i = 0; i < 1; i++) {
+                            document.getElementById('CPF_MEDICO').innerHTML += ' <div class="col-12"><label for="cpf_medico" class="form-label" > CPF do Médico: </label ><input type="text" id="cpf_medico" name="cpf_medico" value="' + CPF_MEDICO + ' " class="form-control" placeholder="' + CPF_MEDICO + '" disabled /></div > ';
+                            document.getElementById('CRM').innerHTML += ' <div class="col-12"><label for="crm" class="form-label">CRM do Médico: </label><input type="text" id="crm" name="crm" value="' + CRM + '"class="form-control" placeholder="' + CRM + '" disabled /></div>';
+
+                        }
+                    };
+                    function nome() {
+                        var nome_paciente = document.getElementById('nome_paciente')
+                        var CPF = nome_paciente.options[nome_paciente.selectedIndex].getAttribute('data-cpf');
+                        var ID = nome_paciente.options[nome_paciente.selectedIndex].getAttribute('data-id');
+
+                        document.getElementById('CPF').innerHTML = '';
+                        document.getElementById('ID').innerHTML = '';
+
+                        for (var i = 0; i < 1; i++) {
+                            document.getElementById('CPF').innerHTML += ' <div class="col-12"><label for="cpf" class="form-label" > CPF do Paciente: </label ><input type="text" id="cpf" name="cpf" value="' + CPF + ' " class="form-control" placeholder="' + CPF + '" disabled /></div > ';
+                            document.getElementById('ID').innerHTML = '<input type="hidden" id="id_paciente" value="' + ID +'" class="form-control"/>';
+
+                        }
+                    };
+                function med() {
+                    var numero = document.getElementById('numero_medicamentos').value;
+                    document.getElementById('medicamentos').innerHTML = '';
+                    for (var i = 0; i < numero; i++){
+                          document.getElementById('medicamentos').innerHTML += '<div class="col-12"><label for="nome_dose_medicamento" class="form-label">Medicamento: </label><select class="form-control form-control-lg" id="nome_dose_medicamento" name="nome_dose_medicamento" data-live-search="true"><option selected></option>@foreach (var item in ViewBag.Medicamento){<option>@item.NOME_DOSE_MEDICAMENTO</option>}</select ><br /></div ><div class="col-12"><label for="quantidade" class="form-label">Quantidade: </label><input type="text" id="quantidade" name="quantidade" class="form-control" /></div><div class="col-12"><label for="tempo_medicamento" class="form-label">Tempo de Utilização: </label><input type="text" id="tempo_medicamento" name="tempo_medicamento" class="form-control" /></div><br/>';
+                    }
+                }
+        </script>
+    </body>
+</html>

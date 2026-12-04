@@ -1,0 +1,38 @@
+﻿<body class="bg-light">
+    <div class="container min-vh-100 d-flex flex-column justify-content-center">
+        <div class="row my-3">
+            <div class="col">
+                <h2>Adicionar CID</h2>
+            </div>
+        </div>
+        <form class="row g-3" action="~/Medico/SalvarCid" method="post">
+            <div class="col-12">
+                <label for="cid" class="form-label">Número de CID: </label>
+                <input type="text" id="cid" name="cid" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="grupo" class="form-label">Grupo: </label>
+                <input type="text" id="grupo" name="grupo" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="subgrupo" class="form-label">Subgrupo: </label>
+                <input type="text" id="subgrupo" name="subgrupo" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="classificacao" class="form-label">Classificacao: </label>
+                <input type="text" id="classificacao" name="classificacao" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="descricao" class="form-label">Descricao: </label>
+                <input type="text" id="descricao" name="descricao" class="form-control" required />
+            </div>
+
+            <br />
+            <button class="button" style="background-color: #0B5345; color: white; font-family: Georgia, serif; text-align: center; border-radius: 3px; font-size: 18px; border: none; " type="submit"> Salvar</button>
+        </form>
+    </div>
+</body>

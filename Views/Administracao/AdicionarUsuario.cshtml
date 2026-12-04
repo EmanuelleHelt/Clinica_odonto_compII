@@ -1,0 +1,27 @@
+﻿<body class="bg-light">
+    <div class="container min-vh-100 d-flex flex-column justify-content-center">
+        <div class="row my-3">
+            <div class="col">
+                <h2>Adicionar Usuário</h2>
+            </div>
+        </div>
+        <form class="row g-3" action="~/Administracao/SalvarUsuario" method="post">
+            <div class="col-12">
+                <label for="email" class="form-label">Email: </label>
+                <input type="email" id="email" name="email" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="senha" class="form-label">Senha: </label>
+                <input type="text" id="senha" name="senha" class="form-control" required />
+            </div>
+
+            <div class="col-12">
+                <label for="tipo_usuario" class="form-label">Tipo de Usuário: </label>
+                <input type="text" id="tipo_usuario" name="tipo_usuario" class="form-control" required />
+            </div>
+            <br/>
+            <button class="button" style="background-color: #0B5345; color: white; font-family: Georgia, serif; text-align: center; border-radius: 3px; font-size: 18px; border: none; " type="submit"> Salvar</button>
+        </form>
+    </div>
+</body>

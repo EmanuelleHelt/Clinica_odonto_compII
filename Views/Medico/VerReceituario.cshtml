@@ -1,0 +1,71 @@
+﻿<!DOCTYPE html>
+<html>
+<body>
+    <div>
+        <br />
+        <br />
+        @{ 
+            var Receituario2 = ViewBag.Receituario;
+        }
+        <br />
+        <form action=".">
+            @foreach (var item in ViewBag.Consultorio)
+            {
+                <h3 style="font-family: Impact; color: #0B5345;">Consultório @item.NOME_CONSULTORIO</h3>
+
+            }
+            <hr>
+            <table class="table table-bordered" id="receituario" cellspacing="10" cellpadding="4">
+
+                <tr>
+                    <th> Número de ID do Receituário </th>
+                    <th> Data </th>
+                </tr>
+
+                <tr>
+                    <td> @Receituario2.ID_RECEITUARIO</td>
+                    <td> @Receituario2.DATA_CRIACAO_RECEITUARIO</td>
+                </tr>
+
+
+                <tr>
+                    <th> Nome do(a) Paciente </th>
+                    <th> CPF do(a) Paciente </th>
+                    <th> Nome do(a) Médico(a) </th>
+                    <th> CPF do(a) Médico(a) </th>
+                    <th> CRM do(a) Médico(a) </th>
+                </tr>
+
+                <tr>
+                    <td> @Receituario2.NOME_PACIENTE</td>
+                    <td> @Receituario2.CPF</td>
+                    <td> @Receituario2.NOME_MEDICO</td>
+                    <td> @Receituario2.CPF_MEDICO</td>
+                    <td> @Receituario2.CRM</td>
+                </tr>
+
+
+                <tr>
+                    <th>Medicamento e Dose</th>
+                    <th>Quantidade do Medicamento</th>
+                    <th>Tempo de Utilização do Medicamento</th>
+                </tr>
+
+                <tr>
+                    <td> @Receituario2.NOME_DOSE_MEDICAMENTO</td>
+                    <td> @Receituario2.QUANTIDADE</td>
+                    <td> @Receituario2.TEMPO_MEDICAMENTO</td>
+                </tr>
+            </table>
+            <hr>
+            @foreach (var item in ViewBag.Consultorio)
+            {
+                <h5 style="font-family: Impact; color: #0B5345;">CPF/CNPJ N°: @item.CPF_CNPJ,   CEP N°: @item.CEP,   Telefone N°: @item.TELEFONE,   E-mail de contato: @item.EMAIL</h5>
+            }
+        </form>
+    </div>
+    <div class="hidden-print">
+        <a class="button" style="border-radius:8px; float:right" href="javascript:window.print()"> Imprimir</a>
+    </div>
+</body>
+</html>

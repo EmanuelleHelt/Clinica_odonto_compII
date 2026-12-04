@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+<link rel="stylesheet" href="~/Content/Site.css">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+</head>
+@{ 
+    var Consulta = ViewBag.Consulta;
+}
+<body>
+    <div>
+
+        <div align="center">
+            <form action="~/Medico/AlterarConsulta" method="post">
+                <input type="hidden" value="@Consulta.ID_CONSULTA" id="id_consulta" name="id_consulta" class="form-control" required />
+                <div class="col-12">
+                    <h2 style="font-family: Impact; color: #0B5345; text-decoration:underline">Prontuário: </h2>
+                    <textarea style="width:600px; height:200px;" id="prontuario" name="prontuario" required></textarea>
+                    <input type="hidden" value="@Consulta.NOME_PACIENTE" id="nome_paciente" name="nome_paciente" class="form-control" required />
+                    <input type="hidden" value="@Consulta.NOME_MEDICO" id="nome_medico" name="nome_medico" class="form-control" required>
+                    <input type="hidden" value="@Consulta.DATA_CONSULTA" id="data_consulta" name="data_consulta" class="form-control" required />
+                    <input type="hidden" value="@Consulta.DESCRICAO" id="descricao" name="descricao" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CPF_MEDICO" id="cpf_medico" name="cpf_medico" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CRM" id="crm" name="crm" class="form-control" required />
+                    <input type="hidden" value="false" id="status_consulta" name="status_consulta" class="form-control" required />
+                    <input type="hidden" value="@Consulta.CPF" id="cpf" name="cpf" class="form-control" required />
+                </div>
+                <br />
+                <button type="submit" style="background-color: #0B5345; color:white"> Adicionar Prontuário e Encerrar Consulta </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+﻿@{
+    var paciente = ViewBag.Paciente;
+}
+
+<div class="container">
+    <form class="row g-3" action="/Secretaria/ExcluirPacientes" method="post">
+        <h2 style="font-family: Impact; color: #0B5345">Excluir Paciente</h2>
+
+        <div class="col-12">
+            <h5 style="color:darkcyan; font-family:Impact">
+                Tem certeza de que quer Excluir o Paciente @paciente.NOME_PACIENTE?
+            </h5>
+            <input type="hidden" value="@paciente.NOME_PACIENTE" readonly id="nome_paciente" name="nome_paciente" class="form-control" required />
+        </div>
+
+        <input type="hidden" value="@paciente.ID_PACIENTE" id="id_paciente" name="id_paciente" class="form-control" />
+
+        <div>
+            <br />
+            <button class="btn btn-danger" type="submit">Sim, Excluir Paciente</button>
+            <a class="btn btn-default" href="/Secretaria/SecretariaRecepcao">Cancelar</a>
+        </div>
+    </form>
+</div>

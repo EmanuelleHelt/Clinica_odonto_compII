@@ -1,0 +1,48 @@
+﻿<table class="table table-bordered" id="atestado" cellspacing="10" cellpadding="4">
+
+    <tr>
+        <th> Número de ID do Atestado </th>
+        <th> Data </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.Atestado.ID_ATESTADO</td>
+        <td>@ViewBag.Atestado.DATA_CRIACAO_ATESTADO</td>
+    </tr>
+
+
+    <tr>
+        <th> Nome do(a) Paciente </th>
+        <th> CPF do(a) Paciente </th>
+        <th> Nome do(a) Médico(a) </th>
+        <th> CPF do(a) Médico(a) </th>
+        <th> CRM do(a) Médico(a) </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.Atestado.NOME_PACIENTE</td>
+        <td>@ViewBag.Atestado.CPF</td>
+        <td>@ViewBag.Atestado.NOME_MEDICO</td>
+        <td>@ViewBag.Atestado.CPF_MEDICO</td>
+        <td>@ViewBag.Atestado.CRM</td>
+    </tr>
+
+
+    <tr>
+        <th> Motivo do Atestado</th>
+        <th> Dias do Atestado</th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.Atestado.MOTIVO_ATESTADO</td>
+        <td>@ViewBag.Atestado.DIAS_ATESTADO</td>
+    </tr>
+
+    <tr>
+        <th> CID </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.Atestado.CID</td>
+    </tr>
+</table>

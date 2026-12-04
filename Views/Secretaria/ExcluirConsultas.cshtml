@@ -1,0 +1,25 @@
+﻿<!DOCTYPE html>
+<link rel="stylesheet" href="~/Content/Site.css">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+</head>
+@{
+    var Consulta = ViewBag.Consulta;
+}
+<body>
+    <div>
+        <form class="row g-3" action="/Secretaria/ExcluirConsultas" method="post">
+            <h2 style="font-family: Impact; color: #0B5345">Excluir Consulta</h2>
+            <h5 style="color:darkcyan; font-family:Impact">Tem certeza de que quer Excluir a Consulta do Paciente @Consulta.NOME_PACIENTE, Dia @Consulta.DATA_CONSULTA?</h5>
+            <input type="hidden" value="@Consulta.NOME_PACIENTE" readonly id="nome_paciente" name="nome_paciente" class="form-control" required />
+            <input type="hidden" value="@Consulta.ID_CONSULTA" readonly id="id_consulta" name="id_consulta" class="form-control" required />
+            <div>
+                <br />
+                <button class="btn btn-danger" type="submit"> Salvar</button>
+            </div>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+﻿<table class="table table-bordered" id="pedidoexame" cellspacing="10" cellpadding="4">
+
+    <tr>
+        <th> Número de ID do Pedido de Exame </th>
+        <th> Data </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.PedidoExame.ID_PEDIDO_DE_EXAME</td>
+        <td>@ViewBag.PedidoExame.DATA_CRIACAO_PEDIDO</td>
+    </tr>
+
+
+    <tr>
+        <th> Nome do(a) Paciente </th>
+        <th> CPF do(a) Paciente </th>
+        <th> Nome do(a) Médico(a) </th>
+        <th> CPF do(a) Médico(a) </th>
+        <th> CRM do(a) Médico(a) </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.PedidoExame.NOME_PACIENTE</td>
+        <td>@ViewBag.PedidoExame.CPF</td>
+        <td>@ViewBag.PedidoExame.NOME_MEDICO</td>
+        <td>@ViewBag.PedidoExame.CPF_MEDICO</td>
+        <td>@ViewBag.PedidoExame.CRM</td>
+    </tr>
+
+
+    <tr>
+        <th> Tipo de Exame </th>
+        <th> Motivo do Exame </th>
+        <th> Localização do Exame </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.PedidoExame.TIPO_EXAME</td>
+        <td>@ViewBag.PedidoExame.MOTIVO_SOLICITACAO</td>
+        <td>@ViewBag.PedidoExame.LOCALIZACAO_EXAME</td>
+    </tr>
+
+    <tr>
+        <th> CID </th>
+    </tr>
+
+    <tr>
+        <td>@ViewBag.PedidoExame.CID</td>
+    </tr>
+</table>
