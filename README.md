@@ -178,10 +178,8 @@ Clinica_odonto_compII/
 
 ```mermaid
 classDiagram
-    direction LR
-    %% ===== HERANÇA E INFRAESTRUTURA OO =====
     class DbContext {
-        <<EF Core>>
+        <<Framework>>
         +SaveChanges() int
     }
     class AppDbContext {
@@ -194,18 +192,14 @@ classDiagram
         -AplicarHashEmSenhas() void
     }
     class ActionFilterAttribute {
-        <<ASP.NET Core>>
+        <<Framework>>
         +OnActionExecuting() void
     }
     class PapelAttribute {
-        -string[] _papeis
+        -string papeis
         +OnActionExecuting() void
     }
 
-    DbContext <|-- AppDbContext : herança + override
-    ActionFilterAttribute <|-- PapelAttribute : herança + override
-
-    %% ===== ENTIDADES DE DOMÍNIO =====
     class Usuario {
         +int Id
         +string Login
@@ -272,24 +266,25 @@ classDiagram
         +string Status
     }
 
-    %% ===== SERVIÇOS (ENCAPSULAMENTO DE REGRAS) =====
     class AgendaService {
         +HorarioRespeitaAntecedencia() bool
         +ObterHorariosLivres() List~string~
         +Agendar() Consulta
     }
     class SegurancaClinicaService {
-        +VerificarPrescricao(Paciente, Itens) List~string~
+        +VerificarPrescricao() List~string~
     }
     class SenhaService {
-        +Hash(string) string
-        +Verificar(string, string) bool
+        +Hash(string senha) string
+        +Verificar(string senha, string hash) bool
     }
     class AuditoriaService {
-        +Registrar(Context, string, string) void
+        +Registrar(string acao, string detalhes) void
     }
 
-    %% ===== RELACIONAMENTOS =====
+    DbContext <|-- AppDbContext : heranca e override
+    ActionFilterAttribute <|-- PapelAttribute : heranca e override
+
     Usuario "1" --> "0..1" Paciente
     Usuario "1" --> "0..1" Medico
     Usuario "1" --> "0..1" Recepcionista
@@ -303,8 +298,5 @@ classDiagram
     AppDbContext ..> SenhaService : usa
     AgendaService ..> Consulta : valida e cria
     SegurancaClinicaService ..> Paciente : cruza anamnese
-    SegurancaClinicaService ..> Receituario : valida fármacos
-
+    SegurancaClinicaService ..> Receituario : valida farmacos
 ```
-
-    
