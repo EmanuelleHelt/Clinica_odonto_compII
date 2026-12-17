@@ -408,6 +408,34 @@
 
         <!-- ==================== ABA 3: DOCUMENTOS CLÍNICOS ==================== -->
         <div class="tab-pane fade" id="pane-documentos">
+            @{
+                var dbTcle = Context.RequestServices.GetService(typeof(Clinica_odonto_compII.Data.AppDbContext)) as Clinica_odonto_compII.Data.AppDbContext;
+                var tclesConsulta = dbTcle != null
+                    ? dbTcle.TermosConsentimento.Where(t => t.ConsultaId == Model.Id).OrderByDescending(t => t.DataCriacao).ToList()
+                    : new List<TermoConsentimento>();
+            }
+            <div class="d-flex flex-wrap justify-content-between align-items-center p-2 px-3 mb-3 rounded-3 border bg-light gap-2 small">
+                <div>
+                    <strong style="color:#0b4f5c;"><i class="bi bi-pen-fill me-1"></i>Termo de Consentimento (TCLE Digital):</strong>
+                    @if (!tclesConsulta.Any())
+                    {
+                        <span class="text-muted ms-1">Nenhum termo emitido nesta consulta.</span>
+                    }
+                    else
+                    {
+                        @foreach (var tc in tclesConsulta)
+                        {
+                            <a asp-controller="Tcle" asp-action="Pdf" asp-route-id="@tc.Id" target="_blank"
+                            class="badge text-decoration-none ms-1 @(tc.Assinado ? "bg-success" : "bg-warning text-dark")">
+                                #@tc.Id @tc.TituloProcedimento (@(tc.Assinado ? "Assinado" : "Pendente"))
+                            </a>
+                        }
+                    }
+                </div>
+                <a asp-controller="Tcle" asp-action="Novo" asp-route-consultaId="@Model.Id" class="btn btn-sm btn-odonto fw-semibold">
+                    <i class="bi bi-vector-pen me-1"></i> Novo TCLE / Assinar na Tela
+                </a>
+            </div>
             <ul class="nav nav-pills small mb-3 gap-2" role="tablist">
                 <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subRec">Receitas (@Model.Receituarios.Count)</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#subAt">Atestados (@Model.Atestados.Count)</button></li>
@@ -485,7 +513,7 @@
                                     <div class="col-12">
                                         <!-- ALERTA CRUZADO EM TEMPO REAL (ANAMNESE x RECEITUÁRIO) -->
                                         <div class="col-12 d-none" id="boxAlertaCruzado">
-                                            <div class="alert alert-danger border-start border-4 border-danger py-2 px-3 mb-0 small">
+                                            <div class="alert alert-danger border-start border-4 border-danger py-2 px-3 mb-2 small">
                                                 <div class="fw-bold mb-1">
                                                     <i class="bi bi-shield-exclamation me-1"></i>Alerta Cruzado de Segurança Clínica (Anamnese × Prescrição)
                                                 </div>
@@ -1159,7 +1187,12 @@
     }
 
     function removerLinhaReceita(btn) {
-        // ==================== ALERTA CRUZADO ANAMNESE x RECEITUÁRIO ====================
+        btn.closest('.item-receita')?.remove();
+        renumerarItensReceita();
+        verificarAlertaClinicoReceita();
+    }
+
+    // ==================== ALERTA CRUZADO ANAMNESE x RECEITUÁRIO ====================
     const anamnesePacRaw = @Html.Raw(JsonSerializer.Serialize(Model.Paciente?.AnamneseAlertas ?? ""));
     const alergiasObsRaw = @Html.Raw(JsonSerializer.Serialize(Model.Paciente?.AlergiasObs ?? ""));
 
@@ -1227,7 +1260,7 @@
             if (chk) chk.checked = false;
         }
         atualizarBotaoReceita();
-        }
+    }
 
     function atualizarBotaoReceita() {
         const box = document.getElementById('boxAlertaCruzado');
@@ -1236,9 +1269,6 @@
         if (!box || !btn) return;
         const temAlerta = !box.classList.contains('d-none');
         btn.disabled = temAlerta && !(chk && chk.checked);
-    }
-        btn.closest('.item-receita')?.remove();
-        renumerarItensReceita();
     }
 
     document.addEventListener('DOMContentLoaded', () => {

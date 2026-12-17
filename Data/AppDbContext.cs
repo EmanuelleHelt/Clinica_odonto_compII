@@ -29,6 +29,7 @@ namespace Clinica_odonto_compII.Data
         public DbSet<PedidoExame> PedidosExame => Set<PedidoExame>();
         public DbSet<ProcedimentoTabela> ProcedimentosTabela => Set<ProcedimentoTabela>();
         public DbSet<NotaFiscalServico> NotasFiscais => Set<NotaFiscalServico>();
+        public DbSet<TermoConsentimento> TermosConsentimento => Set<TermoConsentimento>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -39,6 +40,29 @@ namespace Clinica_odonto_compII.Data
             modelBuilder.Entity<Paciente>().HasIndex(p => p.Cpf).IsUnique();
             modelBuilder.Entity<Medico>().HasIndex(m => m.Cro).IsUnique();
             modelBuilder.Entity<Convenio>().HasIndex(c => c.RegistroAns).IsUnique();
+        }
+        public override int SaveChanges()
+        {
+            AplicarHashEmSenhas();
+            return base.SaveChanges();
+        }
+
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            AplicarHashEmSenhas();
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
+        private void AplicarHashEmSenhas()
+        {
+            foreach (var entry in ChangeTracker.Entries<Usuario>())
+            {
+                if (entry.State is EntityState.Added or EntityState.Modified)
+                {
+                    if (!string.IsNullOrWhiteSpace(entry.Entity.Senha) && !SenhaService.EhHash(entry.Entity.Senha))
+                        entry.Entity.Senha = SenhaService.Hash(entry.Entity.Senha);
+                }
+            }
         }
     }
 
@@ -366,10 +390,42 @@ namespace Clinica_odonto_compII.Data
                      """;
                  cmdNf.ExecuteNonQuery();
                 }
+                using (var cmdTcle = conn.CreateCommand())
+                {
+                    cmdTcle.CommandText = """
+                        CREATE TABLE IF NOT EXISTS TermosConsentimento (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            ConsultaId INTEGER NOT NULL,
+                            PacienteId INTEGER NOT NULL,
+                            MedicoId INTEGER NOT NULL,
+                            TituloProcedimento TEXT NOT NULL,
+                            TextoTermo TEXT NOT NULL,
+                            AssinaturaBase64 TEXT NULL,
+                            NomeAssinante TEXT NULL,
+                            DocumentoAssinante TEXT NULL,
+                            DataCriacao TEXT NOT NULL,
+                            DataAssinatura TEXT NULL,
+                            HashIntegridade TEXT NULL,
+                            Assinado INTEGER NOT NULL DEFAULT 0,
+                            FOREIGN KEY (ConsultaId) REFERENCES Consultas(Id) ON DELETE RESTRICT,
+                            FOREIGN KEY (PacienteId) REFERENCES Pacientes(Id) ON DELETE RESTRICT,
+                            FOREIGN KEY (MedicoId) REFERENCES Medicos(Id) ON DELETE RESTRICT
+                        );
+                        """;
+                    cmdTcle.ExecuteNonQuery();
+                }
             }
             finally
             {
                 conn.Close();
+            }
+            
+            var usuariosTextoPuro = db.Usuarios.ToList().Where(u => !SenhaService.EhHash(u.Senha)).ToList();
+            if (usuariosTextoPuro.Any())
+            {
+                foreach (var u in usuariosTextoPuro)
+                    u.Senha = SenhaService.Hash(u.Senha);
+                db.SaveChanges();
             }
 
             if (!db.ProcedimentosTabela.Any())

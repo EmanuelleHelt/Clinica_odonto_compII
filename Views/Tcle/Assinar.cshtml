@@ -1,0 +1,138 @@
+@model TermoConsentimento
+@{
+    ViewData["Title"] = $"Assinar TCLE #{Model.Id}";
+    var clinica = ViewBag.Consultorio as Consultorio;
+}
+
+<style>
+    .sig-pad-mobile {
+        width: 100%;
+        height: 220px;
+        border: 2px dashed #0b4f5c;
+        border-radius: 12px;
+        background: #ffffff;
+        touch-action: none;
+        user-select: none;
+        cursor: crosshair;
+        display: block;
+    }
+</style>
+
+<div class="card p-4 mx-auto shadow-sm" style="max-width: 780px;">
+    <div class="border-bottom pb-3 mb-3">
+        <div class="small text-uppercase fw-bold text-muted">@(clinica?.NomeClinica ?? "OdontoCare Clínica Odontológica")</div>
+        <h4 class="fw-bold mb-1" style="color:#0b4f5c;"><i class="bi bi-pen-fill me-2"></i>Termo de Consentimento Livre e Esclarecido</h4>
+        <div class="small text-muted">
+            Procedimento: <strong>@Model.TituloProcedimento</strong> · Profissional: <strong>@Model.Medico?.Nome</strong> (@Model.Medico?.Cro)
+        </div>
+    </div>
+
+    <div class="p-3 rounded-3 bg-light border mb-4 small" style="white-space: pre-line; line-height: 1.65;">
+        @Model.TextoTermo
+    </div>
+
+    <form id="formAssinarTcle" asp-action="SalvarAssinatura" method="post">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input type="hidden" name="assinaturaBase64" id="inputAssinaturaMobile" />
+
+        <div class="row g-2 mb-3">
+            <div class="col-md-7">
+                <label class="form-label small fw-semibold">Nome Completo do Assinante *</label>
+                <input name="nomeAssinante" value="@(Model.NomeAssinante ?? Model.Paciente?.Nome)" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">CPF do Assinante *</label>
+                <input name="documentoAssinante" value="@(Model.DocumentoAssinante ?? Model.Paciente?.Cpf)" class="form-control form-control-sm" required />
+            </div>
+        </div>
+
+        <div class="form-check mb-3 small">
+            <input class="form-check-input" type="checkbox" id="chkLiConcordo" required />
+            <label class="form-check-label fw-semibold" for="chkLiConcordo">
+                Declaro que li integralmente este termo, tive minhas dúvidas esclarecidas e concordo com a realização do procedimento.
+            </label>
+        </div>
+
+        <div class="p-3 bg-light border rounded-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="small fw-bold mb-0" style="color:#0b4f5c;">
+                    <i class="bi bi-hand-index-thumb me-1"></i>Assine no quadro abaixo (com o dedo ou mouse)
+                </label>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="limparAssinatura()">
+                    <i class="bi bi-eraser me-1"></i>Limpar
+                </button>
+            </div>
+            <canvas id="canvasAssinar" class="sig-pad-mobile"></canvas>
+        </div>
+
+        <button type="submit" class="btn btn-odonto fw-semibold w-100 py-2">
+            <i class="bi bi-patch-check-fill me-1"></i> Confirmar Assinatura Digital e Gerar PDF
+        </button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    const canvas = document.getElementById('canvasAssinar');
+    let ctx = null;
+    let desenhando = false;
+    let temTraco = false;
+
+    function ajustarCanvas() {
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+        ctx = canvas.getContext('2d');
+        ctx.scale(ratio, ratio);
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0b2239';
+    }
+
+    function ponto(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    ajustarCanvas();
+    window.addEventListener('resize', () => { if (!temTraco) ajustarCanvas(); });
+
+    canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        desenhando = true;
+        const p = ponto(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.1, p.y + 0.1);
+        ctx.stroke();
+        temTraco = true;
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+        if (!desenhando) return;
+        const p = ponto(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+    });
+
+    const parar = () => { desenhando = false; };
+    canvas.addEventListener('pointerup', parar);
+    canvas.addEventListener('pointercancel', parar);
+
+    function limparAssinatura() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        temTraco = false;
+    }
+
+    document.getElementById('formAssinarTcle').addEventListener('submit', (e) => {
+        if (!temTraco) {
+            e.preventDefault();
+            alert('Por favor, faça sua assinatura no quadro antes de confirmar.');
+            return;
+        }
+        document.getElementById('inputAssinaturaMobile').value = canvas.toDataURL('image/png');
+    });
+</script>
+}

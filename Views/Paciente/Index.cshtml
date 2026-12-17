@@ -198,6 +198,70 @@
             </div>
         </div>
     </div>
+    <!-- TERMOS DE CONSENTIMENTO (TCLE DIGITAL) -->
+    @{
+        var pacIdTcle = Context.Session.GetInt32("PacienteId") ?? 0;
+        var dbPacTcle = Context.RequestServices.GetService(typeof(Clinica_odonto_compII.Data.AppDbContext)) as Clinica_odonto_compII.Data.AppDbContext;
+        var tclesPac = dbPacTcle != null
+            ? dbPacTcle.TermosConsentimento
+                .Where(t => t.PacienteId == pacIdTcle)
+                .OrderBy(t => t.Assinado)
+                .ThenByDescending(t => t.DataCriacao)
+                .ToList()
+            : new List<TermoConsentimento>();
+    }
+    @if (tclesPac.Any())
+    {
+        <div class="card p-4 mt-4 border-start border-4 @(tclesPac.Any(t => !t.Assinado) ? "border-warning" : "border-success")">
+            <h5 class="fw-bold mb-1" style="color:#0b4f5c;"><i class="bi bi-pen-fill me-2"></i>Termos de Consentimento (TCLE)</h5>
+            <span class="text-muted small mb-3">Termos clínicos para leitura e assinatura digital diretamente na tela</span>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Procedimento</th>
+                            <th>Data</th>
+                            <th>Situação</th>
+                            <th class="text-end">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in tclesPac)
+                        {
+                            <tr>
+                                <td><strong>@t.TituloProcedimento</strong></td>
+                                <td>@t.DataCriacao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (t.Assinado)
+                                    {
+                                        <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Assinado em @t.DataAssinatura?.ToString("dd/MM/yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle me-1"></i>Aguardando sua assinatura</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if (!t.Assinado)
+                                    {
+                                        <a asp-controller="Tcle" asp-action="Assinar" asp-route-id="@t.Id" class="btn btn-sm btn-odonto fw-semibold">
+                                            <i class="bi bi-hand-index-thumb me-1"></i>Assinar na Tela
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Tcle" asp-action="Pdf" asp-route-id="@t.Id" target="_blank" class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-printer me-1"></i>Ver PDF Assinado
+                                        </a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 </div>
 
 <!-- WIDGET FLUTUANTE DO ASSISTENTE VIRTUAL -->

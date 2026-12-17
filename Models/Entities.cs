@@ -318,4 +318,26 @@ namespace Clinica_odonto_compII.Models
         public string? NumeroNfseOficial { get; set; }
         public string? LinkNfseOficial { get; set; }
     }
+    public class TermoConsentimento
+    {
+        public int Id { get; set; }
+        public int ConsultaId { get; set; }
+        public Consulta? Consulta { get; set; }
+        public int PacienteId { get; set; }
+        public Paciente? Paciente { get; set; }
+        public int MedicoId { get; set; }
+        public Medico? Medico { get; set; }
+
+        [Required] public string TituloProcedimento { get; set; } = "";
+        [Required] public string TextoTermo { get; set; } = "";
+
+        public string? AssinaturaBase64 { get; set; }
+        public string? NomeAssinante { get; set; }
+        public string? DocumentoAssinante { get; set; }
+
+        public DateTime DataCriacao { get; set; } = DateTime.Now;
+        public DateTime? DataAssinatura { get; set; }
+        public string? HashIntegridade { get; set; }
+        public bool Assinado { get; set; } = false;
+    }
 }

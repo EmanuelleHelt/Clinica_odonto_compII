@@ -1,0 +1,258 @@
+@model Consulta
+@{
+    ViewData["Title"] = "TCLE — Termo de Consentimento Livre e Esclarecido";
+    var termos = ViewBag.Termos as List<TermoConsentimento> ?? new();
+}
+
+<style>
+    .sig-pad {
+        width: 100%;
+        height: 190px;
+        border: 2px dashed #0b4f5c;
+        border-radius: 10px;
+        background: #ffffff;
+        touch-action: none;
+        user-select: none;
+        cursor: crosshair;
+        display: block;
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-pen-fill me-2"></i>Termo de Consentimento (TCLE)</h3>
+        <span class="text-muted small">
+            Paciente: <strong>@Model.Paciente?.Nome</strong> (CPF: @Model.Paciente?.Cpf) · Consulta em @Model.Data.ToString("dd/MM/yyyy") às @Model.Horario
+        </span>
+    </div>
+    <a asp-controller="Medico" asp-action="Atendimento" asp-route-id="@Model.Id" asp-route-aba="documentos" class="btn btn-outline-secondary btn-sm fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Voltar ao Atendimento
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        @if (Model.Finalizada)
+        {
+            <div class="alert alert-secondary"><i class="bi bi-lock-fill me-1"></i>Consulta finalizada: emissão de novos TCLEs bloqueada (RNF022).</div>
+        }
+        else
+        {
+            <div class="card p-4">
+                <h5 class="fw-bold mb-3" style="color:#0b4f5c;">Novo Termo de Consentimento</h5>
+
+                <form id="formNovoTcle" asp-action="Criar" method="post">
+                    <input type="hidden" name="consultaId" value="@Model.Id" />
+                    <input type="hidden" name="assinaturaBase64" id="inputAssinaturaNovo" />
+                    <input type="hidden" name="modo" id="inputModoTcle" value="presencial" />
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Modelo Pronto (CFO / Procedimento)</label>
+                        <select id="selModeloTcle" class="form-select form-select-sm" onchange="aplicarModeloTcle()">
+                            <option value="exodontia">Exodontia / Cirurgia Oral Menor (Extração Dentária)</option>
+                            <option value="endodontia">Tratamento Endodôntico (Canal)</option>
+                            <option value="implante">Implantodontia / Enxerto Ósseo</option>
+                            <option value="clareamento">Clareamento Dental / Estética</option>
+                            <option value="geral">Procedimento Odontológico Geral</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Título do Procedimento *</label>
+                        <input id="txtTituloTcle" name="tituloProcedimento" class="form-control form-control-sm" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Cláusulas, Riscos e Orientações do Termo *</label>
+                        <textarea id="txtCorpoTcle" name="textoTermo" rows="7" class="form-control form-control-sm" required></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Nome do Assinante (Paciente ou Responsável)</label>
+                            <input name="nomeAssinante" value="@Model.Paciente?.Nome" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">CPF do Assinante</label>
+                            <input name="documentoAssinante" value="@Model.Paciente?.Cpf" class="form-control form-control-sm" required />
+                        </div>
+                    </div>
+
+                    <!-- CANVAS DE ASSINATURA PRESENCIAL -->
+                    <div class="p-3 bg-light border rounded-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="small fw-bold mb-0" style="color:#0b4f5c;">
+                                <i class="bi bi-fingerprint me-1"></i>Assinatura Presencial (Mouse ou Dedo)
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="limparPad()">
+                                <i class="bi bi-eraser me-1"></i>Limpar
+                            </button>
+                        </div>
+                        <canvas id="canvasTcle" class="sig-pad"></canvas>
+                        <div class="text-muted mt-1" style="font-size:.75rem;">
+                            Assine acima para concluir imediatamente, ou clique no botão ao lado para o paciente assinar pelo próprio celular no Portal.
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-odonto btn-sm fw-semibold flex-fill" onclick="submeterTcle('presencial')">
+                            <i class="bi bi-check-circle-fill me-1"></i> Coletar Assinatura Agora e Emitir PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm fw-semibold flex-fill" onclick="submeterTcle('portal')">
+                            <i class="bi bi-phone me-1"></i> Enviar para Paciente Assinar no Celular
+                        </button>
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+
+    <!-- LISTA DE TERMOS DA CONSULTA -->
+    <div class="col-lg-5">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;">Termos Emitidos nesta Consulta</h5>
+            @if (!termos.Any())
+            {
+                <p class="small text-muted mb-0">Nenhum TCLE emitido nesta consulta até o momento.</p>
+            }
+            @foreach (var t in termos)
+            {
+                <div class="border rounded-3 p-3 mb-2">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fw-bold">@t.TituloProcedimento</div>
+                            <div class="small text-muted">Criado em @t.DataCriacao.ToString("dd/MM/yyyy HH:mm")</div>
+                            @if (t.Assinado)
+                            {
+                                <span class="badge bg-success mt-1"><i class="bi bi-patch-check-fill me-1"></i>Assinado em @t.DataAssinatura?.ToString("dd/MM/yyyy HH:mm")</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark mt-1"><i class="bi bi-hourglass-split me-1"></i>Aguardando Assinatura</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-1">
+                            @if (!t.Assinado)
+                            {
+                                <a asp-action="Assinar" asp-route-id="@t.Id" class="btn btn-sm btn-primary" title="Abrir tela de assinatura">
+                                    <i class="bi bi-pen"></i>
+                                </a>
+                            }
+                            <a asp-action="Pdf" asp-route-id="@t.Id" target="_blank" class="btn btn-sm btn-outline-success" title="Visualizar / Imprimir PDF">
+                                <i class="bi bi-printer"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const modelosTcle = {
+        exodontia: {
+            titulo: 'Exodontia / Cirurgia Oral Menor (Extração Dentária)',
+            texto: 'Declaro que fui devidamente esclarecido(a) pelo(a) cirurgião(ã)-dentista sobre o diagnóstico, indicação, etapas e alternativas do procedimento de extração dentária.\n\nEstou ciente de que, mesmo seguindo rigorosamente a técnica cirúrgica e biossegurança, podem ocorrer intercorrências esperadas ou possíveis complicações pós-operatórias, tais como: dor local, edema (inchaço), hematoma, trismo (dificuldade temporária de abertura bucal), sangramento, alveolite, infecção local, comunicação buco-sinusal ou parestesia temporária/permanente em dentes próximos a estruturas nervosas.\n\nComprometo-me a informar integralmente meu histórico de saúde, alergias e medicamentos em uso, bem como seguir fielmente as prescrições e orientações pós-operatórias. Autorizo a realização do procedimento.'
+        },
+        endodontia: {
+            titulo: 'Tratamento Endodôntico (Canal)',
+            texto: 'Declaro ter sido informado(a) sobre a necessidade, objetivos, etapas e limitações do tratamento endodôntico (canal), destinado à preservação do elemento dentário.\n\nEstou ciente dos riscos inerentes ao procedimento, incluindo sensibilidade pós-operatória, necessidade de sessões adicionais, calcificações ou curvaturas acentuadas, fratura de instrumento, perfuração radicular ou necessidade de retratamento/cirurgia parendodôntica caso não haja regressão da lesão. Fui orientado(a) sobre a obrigatoriedade da restauração definitiva após o término do canal para evitar fratura ou reinfecção.\n\nAutorizo livremente a execução do tratamento.'
+        },
+        implante: {
+            titulo: 'Implantodontia / Reabilitação com Implante Dentário',
+            texto: 'Declaro que recebi explicações claras sobre o planejamento cirúrgico e protético envolvendo instalação de implante osseointegrável (e eventual enxerto ósseo).\n\nFui informado(a) sobre riscos cirúrgicos e biológicos, incluindo edema, dor, infecção, parestesia, falha na osseointegração (rejeição/perda do implante), influência negativa do tabagismo e de doenças sistêmicas descompensadas (como diabetes), além da necessidade de manutenção periódica rigorosa.\n\nAutorizo a realização do procedimento proposto.'
+        },
+        clareamento: {
+            titulo: 'Clareamento Dental / Procedimento Estético',
+            texto: 'Declaro ter recebido esclarecimentos sobre o procedimento de clareamento dental, suas limitações e cuidados necessários durante o tratamento.\n\nEstou ciente de que o resultado estético varia conforme a estrutura individual do esmalte e dentina, de que restaurações, facetas e próteses existentes não mudam de cor (podendo exigir substituição posterior) e de que pode ocorrer sensibilidade dentária transitória ou irritação gengival leve.\n\nConcordo em seguir as recomendações clínicas e autorizo o procedimento.'
+        },
+        geral: {
+            titulo: 'Procedimento Odontológico Clínico',
+            texto: 'Declaro que fui informado(a) de forma clara e compreensível sobre o diagnóstico, plano de tratamento, benefícios esperados, alternativas terapêuticas e eventuais riscos envolvidos no procedimento odontológico proposto.\n\nConfirmo a veracidade das informações prestadas na anamnese clínica e autorizo a equipe odontológica a realizar o atendimento conforme o plano estabelecido.'
+        }
+    };
+
+    function aplicarModeloTcle() {
+        const chave = document.getElementById('selModeloTcle').value;
+        const m = modelosTcle[chave] || modelosTcle.geral;
+        document.getElementById('txtTituloTcle').value = m.titulo;
+        document.getElementById('txtCorpoTcle').value = m.texto;
+    }
+
+    // ==================== SIGNATURE PAD (POINTER EVENTS: MOUSE + DEDO) ====================
+    const canvas = document.getElementById('canvasTcle');
+    let ctx = null;
+    let desenhando = false;
+    let temTraco = false;
+
+    function inicializarPad() {
+        if (!canvas) return;
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+        ctx = canvas.getContext('2d');
+        ctx.scale(ratio, ratio);
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0b2239';
+    }
+
+    function obterPonto(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    if (canvas) {
+        inicializarPad();
+        window.addEventListener('resize', () => { if (!temTraco) inicializarPad(); });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture(e.pointerId);
+            desenhando = true;
+            const p = obterPonto(e);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + 0.1, p.y + 0.1);
+            ctx.stroke();
+            temTraco = true;
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!desenhando) return;
+            const p = obterPonto(e);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+        });
+
+        const parar = () => { desenhando = false; };
+        canvas.addEventListener('pointerup', parar);
+        canvas.addEventListener('pointercancel', parar);
+    }
+
+    function limparPad() {
+        if (!canvas || !ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        temTraco = false;
+    }
+
+    function submeterTcle(modo) {
+        document.getElementById('inputModoTcle').value = modo;
+        if (modo === 'presencial') {
+            if (!temTraco) {
+                alert('Desenhe a assinatura do paciente no quadro antes de emitir presencialmente — ou clique em "Enviar para Paciente Assinar no Celular".');
+                return;
+            }
+            document.getElementById('inputAssinaturaNovo').value = canvas.toDataURL('image/png');
+        } else {
+            document.getElementById('inputAssinaturaNovo').value = '';
+        }
+        document.getElementById('formNovoTcle').submit();
+    }
+
+    aplicarModeloTcle();
+</script>
+}
