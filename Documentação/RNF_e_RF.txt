@@ -1,0 +1,101 @@
+Requisitos Funcionais (RF)
+RF001: O sistema deve permitir gerir o modelo de Atestado base por dentista;
+
+RF002: O sistema deve permitir gerir o modelo de Prontuário base por dentista;
+
+RF003: O sistema deve permitir consulta, cadastro e manutenção da tabela de códigos CID-10;
+
+RF004: O sistema deve gerir consultas clínicas (criação, edição, finalização, histórico e exclusão protegida);
+
+RF005: O sistema deve gerir usuários do sistema e seus respectivos perfis de acesso e status (ativo/inativo);
+
+RF006: O sistema deve gerir o agendamento e reagendamento de consultas e retornos;
+
+RF007: O sistema deve gerir convênios/planos odontológicos aceitos pela clínica (incluindo Registro ANS);
+
+RF008: O sistema deve gerir o cadastro completo de pacientes, incluindo histórico ponderal (peso) e inativação/reativação;
+
+RF009: O sistema deve gerir a emissão e impressão/PDF de atestados odontológicos do paciente;
+
+RF010: O sistema deve gerir o cadastro do corpo clínico (dentistas);
+
+RF011: O sistema deve gerir o catálogo de medicamentos disponíveis para prescrição;
+
+RF012: O sistema deve gerir a emissão e impressão/PDF de receituários odontológicos (suportando múltiplos medicamentos por folha) e pedidos de exame;
+
+RF013: O sistema deve permitir o registro e a atualização de anamnese e alertas clínicos (alergias, comorbidades e medicamentos de uso contínuo) na ficha do paciente;
+
+RF014: O sistema deve disponibilizar um odontograma interativo no padrão FDI (dentes 11 a 48) persistido na ficha do paciente;
+
+RF015: O sistema deve permitir o registro de triagem pré-operatória de sinais vitais (pressão arterial, frequência cardíaca, saturação de oxigênio e glicemia) e classificação de risco ASA (I–IV), além da consulta rápida ao protocolo de emergências médicas (SAMU 192);
+
+RF016: O sistema deve permitir à Administração gerir a tabela oficial de procedimentos/preços e definir o teto máximo percentual de desconto permitido;
+
+RF017: O sistema deve permitir ao dentista montar o plano de tratamento/orçamento da consulta a partir da tabela oficial, aplicar desconto dentro do teto administrativo e gerar o orçamento para impressão/PDF;
+
+RF018: O sistema deve disponibilizar à Secretaria um módulo de Caixa pós-consulta para aprovação de itens orçados, baixa de pagamentos individuais ou quitação integral e emissão de recibo/orçamento em PDF;
+
+RF019: O sistema deve disponibilizar um Portal do Paciente com autocadastro, agendamento e cancelamento online de consultas e consulta somente leitura ao histórico de documentos clínicos;
+
+RF020: O sistema deve disponibilizar um Assistente Virtual conversacional com Inteligência Artificial para atendimento, triagem informativa e agendamento direto no chat pelo paciente, além de geração de briefing clínico por IA para o dentista;
+
+RF021: O sistema deve permitir à Secretaria gerir salas clínicas e controlar o status de limpeza e esterilização;
+
+RF022: O sistema deve permitir à Administração consultar o painel de faturamento líquido, visualizar o log de auditoria (LGPD) e exportar relatórios operacionais, financeiros e de auditoria em formato CSV.
+
+Requisitos Não Funcionais (RNF)
+RNF001: O sistema deve controlar rigorosamente o acesso às funcionalidades e rotas de acordo com o perfil autenticado (RBAC via sessão), bloqueando qualquer acesso não autorizado no servidor;
+
+RNF002: Para cadastrar um dentista é necessário informar: vínculo de usuário, nome completo, CRO (único), CPF e especialidade;
+
+RNF003: Para cadastrar um recepcionista é necessário informar: vínculo de usuário, nome completo e CPF;
+
+RNF004: Para cadastrar um usuário é necessário informar: login único, senha e nível/tipo de acesso (sendo o e-mail opcional);
+
+RNF005: Para cadastrar um paciente são obrigatórios: nome, RG, CPF (único), telefone, data de nascimento, sexo biológico, idade (calculada automaticamente) e nacionalidade; são opcionais: e-mail, tipo sanguíneo, peso (com registro automático de histórico a cada alteração), altura, convênio e dados de anamnese;
+
+RNF006: O sistema deve gerir as informações institucionais do consultório (nome da clínica, CNPJ, endereço, telefone, e-mail, horário de funcionamento e teto de desconto), refletindo-as automaticamente nos documentos PDF e no Assistente Virtual;
+
+RNF007: O sistema deve permitir a manipulação de dados pessoais e clínicos do paciente, porém fichas de pacientes não podem ser removidas fisicamente do banco de dados por exigência legal, devendo utilizar exclusão lógica (Ativo = false);
+
+RNF008: O sistema deve verificar e sinalizar visualmente em tempo real a disponibilidade de horários livres e ocupados, impedindo conflitos de agendamento para o mesmo dentista no servidor;
+
+RNF009: Todo atestado (bem como receitas e pedidos de exame) deve permitir a inclusão opcional do código CID-10;
+
+RNF010: O sistema deve permitir à Administração a visualização da movimentação de consultas, produtividade por dentista e indicadores de faturamento líquido;
+
+RNF011: O sistema deve permitir a exclusão de consultas somente quando ainda não finalizadas e sem documentos clínicos emitidos, liberando automaticamente o horário na agenda;
+
+RNF012: Todo dentista deve poder configurar e carregar automaticamente seu prontuário base e atestado base durante o atendimento;
+
+RNF013: O sistema deve suportar o agendamento e a filtragem de consultas de retorno vinculadas a um atendimento anterior;
+
+RNF014: O sistema deve segregar o controle de acesso em níveis distintos de login: Nível 01 (Secretaria/Recepcionista), Nível 02 (Dentista), Nível 03 (Administração) e Portal do Paciente;
+
+RNF015: Toda consulta deve permitir gerar atestado, receituário, pedido de exame e orçamento em layout formatado para impressão/PDF, disponibilizando atalhos para assinatura digital via GOV.BR e Prescrição Eletrônica do CFO (ICP-Brasil);
+
+RNF016: O sistema deve exibir gráficos interativos de movimentação de consultas por data e por canal de agendamento (Chart.js);
+
+RNF017: O sistema deve permitir o registro de envio de lembrete de consulta ao paciente e oferecer atalho integrado para envio via WhatsApp (wa.me) com mensagem pré-preenchida;
+
+RNF018: O sistema deve destacar no painel inicial do dentista as consultas agendadas para o dia corrente;
+
+RNF019: O sistema deve permitir o envio de receitas emitidas para visualização somente leitura no histórico do Portal do Paciente;
+
+RNF020: Somente dentistas e recepcionistas possuem acesso à visualização e modificação de fichas médicas de pacientes; a Administração deve visualizar exclusivamente métricas agregadas e exportações anonimizadas (conformidade LGPD);
+
+RNF021: A Secretaria controla o status de limpeza das salas, e a finalização de uma consulta pelo dentista deve alterar automaticamente a sala utilizada para o status Aguardando Limpeza;
+
+RNF022: Após o término/finalização da consulta, o sistema deve bloquear na interface e no servidor qualquer alteração ou exclusão no prontuário, receituários, atestados e pedidos de exame;
+
+RNF023: O módulo de receituário deve aplicar conformidade sanitária da ANVISA: limite máximo de 3 substâncias para Controle Especial — Lista C1 (Portaria SVS/MS nº 344/1998) validado no cliente e no servidor, e sinalização de validade/retenção para Antimicrobianos (RDC nº 471/2021) e notificações especiais;
+
+RNF024: O fluxo financeiro deve respeitar segregação de funções: preços e teto de desconto são definidos exclusivamente pela Administração (com bloqueio no servidor para descontos acima do teto), e a aprovação/baixa de pagamento no Caixa da Secretaria só é liberada após a finalização da consulta pelo dentista;
+
+RNF025: O sistema deve destacar alertas automáticos de segurança clínica diante de anamnese positiva, classificação ASA III/IV ou valores críticos de sinais vitais (PA ≥ 160/100 mmHg, SpO₂ < 94% ou glicemia < 70 mg/dL);
+
+RNF026: A integração com IA deve seguir o padrão OpenAI-compatible com fallback determinístico offline automático em caso de falha de rede ou ausência de chave, mantendo credenciais fora do versionamento Git (appsettings.Development.json);
+
+RNF027: O sistema deve manter trilha de auditoria cronológica (LogsAuditoria) para operações críticas (preços, descontos, triagem, caixa, usuários, convênios e exportações) para fins de rastreabilidade e LGPD;
+
+RNF028: A persistência deve operar em SQLite embarcado com criação e migração idempotente automática na inicialização, e as exportações em CSV devem utilizar codificação UTF-8 com BOM e delimitador ponto e vírgula para compatibilidade direta com Microsoft Excel.
