@@ -224,6 +224,94 @@
         <button class="btn btn-odonto btn-sm" onclick="enviarMensagem()"><i class="bi bi-send"></i></button>
     </div>
 </div>
+<!-- NOTAS FISCAIS & RETIRADA NO SITE OFICIAL (NFS-e) -->
+@{
+    var pacIdFiscal = Context.Session.GetInt32("PacienteId") ?? 0;
+    var dbFiscal = Context.RequestServices.GetService(typeof(Clinica_odonto_compII.Data.AppDbContext)) as Clinica_odonto_compII.Data.AppDbContext;
+    var notasFiscaisPac = dbFiscal != null
+        ? dbFiscal.NotasFiscais
+            .Where(n => n.PacienteId == pacIdFiscal)
+            .OrderByDescending(n => n.DataEmissao)
+            .ToList()
+        : new List<NotaFiscalServico>();
+}
+<div class="card p-4 mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h5 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-receipt-cutoff me-2"></i>Notas Fiscais de Serviços (NFS-e)</h5>
+            <span class="text-muted small">Comprovantes de homologação (DANFSE/XML) e acesso aos portais oficiais do governo</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="https://www.gov.br/nfse/pt-br" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success fw-semibold">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Portal Nacional NFS-e
+            </a>
+            <a href="https://notacarioca.rio.gov.br" target="_blank" rel="noopener" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-building me-1"></i>Nota Carioca
+            </a>
+        </div>
+    </div>
+
+    @if (!notasFiscaisPac.Any())
+    {
+        <p class="small text-muted mb-0">Nenhuma nota fiscal emitida para suas consultas até o momento.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle small mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>RPS</th>
+                        <th>Emissão</th>
+                        <th>Valor Líquido</th>
+                        <th>Situação</th>
+                        <th class="text-end">Documentos / Retirada</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var nf in notasFiscaisPac)
+                    {
+                        <tr>
+                            <td>
+                                <strong>#@nf.NumeroRps.ToString("D6")</strong>
+                                @if (!string.IsNullOrWhiteSpace(nf.NumeroNfseOficial))
+                                {
+                                    <span class="badge bg-primary ms-1">Oficial: @nf.NumeroNfseOficial</span>
+                                }
+                            </td>
+                            <td>@nf.DataEmissao.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="fw-semibold">R$ @nf.ValorLiquido.ToString("N2")</td>
+                            <td>
+                                @if (nf.Status == "Cancelada")
+                                {
+                                    <span class="badge bg-danger">Cancelada</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Emitida</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a asp-controller="NotaFiscal" asp-action="Danfse" asp-route-id="@nf.Id" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2 me-1">
+                                    <i class="bi bi-printer me-1"></i>DANFSE
+                                </a>
+                                <a asp-controller="NotaFiscal" asp-action="Xml" asp-route-id="@nf.Id" class="btn btn-sm btn-outline-secondary py-0 px-2 me-1">
+                                    <i class="bi bi-filetype-xml me-1"></i>XML
+                                </a>
+                                @if (!string.IsNullOrWhiteSpace(nf.LinkNfseOficial) && nf.Status == "Emitida")
+                                {
+                                    <a href="@nf.LinkNfseOficial" target="_blank" rel="noopener" class="btn btn-sm btn-success py-0 px-2">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Retirar Oficial
+                                    </a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
 
 @section Scripts {
 <script>

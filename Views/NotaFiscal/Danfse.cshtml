@@ -1,0 +1,232 @@
+@model NotaFiscalServico
+@{
+    ViewData["Title"] = $"DANFSE (Homologação) — RPS #{Model.NumeroRps:D6}";
+    var clinica = ViewBag.Consultorio as Consultorio;
+    var itens = ViewBag.Itens as List<ItemOrcamento> ?? new();
+    var valorDesconto = Math.Max(0, Model.ValorBruto - Model.ValorLiquido);
+}
+
+<style>
+    .danfse-box {
+        position: relative;
+        max-width: 860px;
+        background: #fff;
+        border: 2px solid #0b4f5c;
+        overflow: hidden;
+    }
+    .danfse-watermark {
+        position: absolute;
+        top: 46%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-26deg);
+        font-size: 2.8rem;
+        font-weight: 900;
+        color: rgba(220, 53, 69, 0.13);
+        white-space: nowrap;
+        pointer-events: none;
+        user-select: none;
+        z-index: 1;
+        text-align: center;
+        letter-spacing: 2px;
+    }
+    .danfse-content {
+        position: relative;
+        z-index: 2;
+    }
+    .fiscal-section-title {
+        background: #0b4f5c;
+        color: #fff;
+        font-size: .78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        letter-spacing: .5px;
+    }
+    @@media print {
+        .no-print { display: none !important; }
+        .danfse-box { border: 1px solid #000 !important; box-shadow: none !important; }
+    }
+</style>
+
+<!-- BARRA DE AÇÕES E PORTAIS OFICIAIS (NÃO IMPRIME) -->
+<div class="card p-3 mb-4 no-print">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <button onclick="window.print()" class="btn btn-odonto btn-sm fw-semibold">
+                <i class="bi bi-printer-fill me-1"></i> Imprimir / Salvar PDF
+            </button>
+            <a asp-action="Xml" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm fw-semibold">
+                <i class="bi bi-filetype-xml me-1"></i> Baixar XML (DPS/NFS-e)
+            </a>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (!string.IsNullOrWhiteSpace(Model.LinkNfseOficial))
+            {
+                <a href="@Model.LinkNfseOficial" target="_blank" rel="noopener" class="btn btn-success btn-sm fw-semibold">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Retirar NFS-e Oficial
+                </a>
+            }
+            <a href="https://www.gov.br/nfse/pt-br" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-globe me-1"></i> Portal Nacional NFS-e
+            </a>
+            <a href="https://notacarioca.rio.gov.br" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-building me-1"></i> Nota Carioca (RJ)
+            </a>
+            <button onclick="window.close()" class="btn btn-outline-secondary btn-sm">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ESPELHO DANFSE -->
+<div class="danfse-box mx-auto p-4 shadow-sm">
+    <div class="danfse-watermark">
+        @(Model.Status == "Cancelada" ? "DOCUMENTO CANCELADO" : "SEM VALOR FISCAL")<br />
+        <span style="font-size:1.4rem;">AMBIENTE DE HOMOLOGAÇÃO</span>
+    </div>
+
+    <div class="danfse-content">
+        <!-- CABEÇALHO FISCAL -->
+        <div class="row g-0 border border-dark mb-3 align-items-center">
+            <div class="col-md-8 p-3 border-end border-dark">
+                <div class="small text-uppercase fw-bold text-muted">Documento Auxiliar da Nota Fiscal de Serviços Eletrônica</div>
+                <h4 class="fw-bold mb-1" style="color:#0b4f5c;">DANFSE — PADRÃO NACIONAL (HOMOLOGAÇÃO)</h4>
+                <div class="small text-danger fw-semibold">
+                    Pré-nota demonstrativa sem validade jurídica até transmissão e autorização pelo Fisco.
+                </div>
+            </div>
+            <div class="col-md-4 p-3 small bg-light">
+                <div><strong>Nº RPS Interno:</strong> #@Model.NumeroRps.ToString("D6")</div>
+                <div><strong>Emissão:</strong> @Model.DataEmissao.ToString("dd/MM/yyyy HH:mm")</div>
+                <div>
+                    <strong>Situação:</strong>
+                    @if (Model.Status == "Cancelada")
+                    {
+                        <span class="badge bg-danger">CANCELADA</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success">EMITIDA</span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Status == "Cancelada")
+        {
+            <div class="alert alert-danger py-2 small mb-3">
+                <strong>NOTA CANCELADA em @Model.DataCancelamento?.ToString("dd/MM/yyyy HH:mm"):</strong> @Model.MotivoCancelamento
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.NumeroNfseOficial) || !string.IsNullOrWhiteSpace(Model.LinkNfseOficial))
+        {
+            <div class="alert alert-success py-2 small mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong><i class="bi bi-patch-check-fill me-1"></i>NFS-e Oficial Vinculada:</strong>
+                    @(Model.NumeroNfseOficial ?? "Informada via portal governamental")
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.LinkNfseOficial))
+                {
+                    <a href="@Model.LinkNfseOficial" target="_blank" rel="noopener" class="fw-bold text-success">
+                        Acessar documento oficial <i class="bi bi-box-arrow-up-right"></i>
+                    </a>
+                }
+            </div>
+        }
+
+        <!-- PRESTADOR -->
+        <div class="border border-dark mb-3">
+            <div class="fiscal-section-title">1. Prestador de Serviços</div>
+            <div class="p-2 small row g-1">
+                <div class="col-md-8"><strong>Razão Social / Clínica:</strong> @(clinica?.NomeClinica ?? "OdontoCare Clínica Odontológica")</div>
+                <div class="col-md-4"><strong>CNPJ:</strong> @(clinica?.Cnpj ?? "Não informado")</div>
+                <div class="col-md-8"><strong>Endereço:</strong> @(clinica?.Endereco ?? "Não informado")</div>
+                <div class="col-md-4"><strong>Telefone:</strong> @(clinica?.Telefone ?? "—")</div>
+            </div>
+        </div>
+
+        <!-- TOMADOR -->
+        <div class="border border-dark mb-3">
+            <div class="fiscal-section-title">2. Tomador de Serviços (Paciente — Fins de IRPF / DMED)</div>
+            <div class="p-2 small row g-1">
+                <div class="col-md-8"><strong>Nome Completo:</strong> @Model.Paciente?.Nome</div>
+                <div class="col-md-4"><strong>CPF:</strong> @Model.Paciente?.Cpf</div>
+                <div class="col-md-8"><strong>E-mail:</strong> @(Model.Paciente?.Email ?? "Não informado")</div>
+                <div class="col-md-4"><strong>Convênio:</strong> @(Model.Paciente?.Convenio?.NomeFantasia ?? "Particular")</div>
+            </div>
+        </div>
+
+        <!-- DISCRIMINAÇÃO -->
+        <div class="border border-dark mb-3">
+            <div class="fiscal-section-title">3. Discriminação dos Serviços Odontológicos</div>
+            <div class="p-2 small">
+                <div class="row g-1 mb-2 pb-2 border-bottom">
+                    <div class="col-md-6"><strong>Código LC 116/2003:</strong> @Model.CodigoServico — @Model.DescricaoServico</div>
+                    <div class="col-md-6"><strong>Profissional Responsável:</strong> @Model.Consulta?.Medico?.Nome (@Model.Consulta?.Medico?.Cro)</div>
+                </div>
+
+                @if (itens.Any())
+                {
+                    <table class="table table-sm table-bordered mb-2">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Procedimento Realizado</th>
+                                <th>Dente / Região</th>
+                                <th class="text-end">Valor Base</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var it in itens)
+                            {
+                                <tr>
+                                    <td>@it.Procedimento</td>
+                                    <td>@(it.DenteRegiao ?? "Geral")</td>
+                                    <td class="text-end">R$ @it.Valor.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                <div class="text-muted">@Model.Discriminacao</div>
+            </div>
+        </div>
+
+        <!-- VALORES E TRIBUTOS -->
+        <div class="border border-dark mb-3">
+            <div class="fiscal-section-title">4. Valores e Tributação Municipal (ISS)</div>
+            <div class="row g-0 text-center small">
+                <div class="col-md-2 col-6 p-2 border-end border-bottom">
+                    <div class="text-muted">Valor Bruto</div>
+                    <div class="fw-bold">R$ @Model.ValorBruto.ToString("N2")</div>
+                </div>
+                <div class="col-md-2 col-6 p-2 border-end border-bottom">
+                    <div class="text-muted">Desconto (@Model.DescontoPercentual.ToString("0.##")%)</div>
+                    <div class="fw-bold text-primary">- R$ @valorDesconto.ToString("N2")</div>
+                </div>
+                <div class="col-md-3 col-6 p-2 border-end border-bottom">
+                    <div class="text-muted">Base de Cálculo</div>
+                    <div class="fw-bold">R$ @Model.ValorLiquido.ToString("N2")</div>
+                </div>
+                <div class="col-md-2 col-6 p-2 border-end border-bottom">
+                    <div class="text-muted">ISS (@Model.AliquotaIss.ToString("0.##")%)</div>
+                    <div class="fw-bold">R$ @Model.ValorIss.ToString("N2")</div>
+                </div>
+                <div class="col-md-3 col-12 p-2 border-bottom bg-light">
+                    <div class="text-muted">Valor Líquido da Nota</div>
+                    <div class="fw-bold fs-6" style="color:#0b4f5c;">R$ @Model.ValorLiquido.ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RODAPÉ DE AUTENTICIDADE -->
+        <div class="border border-dark p-2 small bg-light">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <div><strong>Hash SHA-256 (Integridade Interna):</strong> <code>@Model.ChaveHash</code></div>
+                <div class="text-muted">Sistema OdontoCare · Ambiente de Homologação</div>
+            </div>
+            <div class="text-muted mt-1" style="font-size:.73rem;">
+                Aviso Legal: Este documento representa um espelho técnico (DANFSE/RPS) gerado em ambiente acadêmico de homologação e não substitui a NFS-e autorizada pela Prefeitura ou pelo Sistema Nacional NFS-e (gov.br/nfse).
+            </div>
+        </div>
+    </div>
+</div>

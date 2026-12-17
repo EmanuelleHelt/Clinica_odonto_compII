@@ -25,6 +25,7 @@ namespace Clinica_odonto_compII.Data
         public DbSet<Atestado> Atestados => Set<Atestado>();
         public DbSet<PedidoExame> PedidosExame => Set<PedidoExame>();
         public DbSet<ProcedimentoTabela> ProcedimentosTabela => Set<ProcedimentoTabela>();
+        public DbSet<NotaFiscalServico> NotasFiscais => Set<NotaFiscalServico>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -332,6 +333,35 @@ namespace Clinica_odonto_compII.Data
                     using var alter = conn.CreateCommand();
                     alter.CommandText = "ALTER TABLE Receituarios ADD COLUMN ItensJson TEXT NULL;";
                     alter.ExecuteNonQuery();
+                }
+                using (var cmdNf = conn.CreateCommand())
+                {
+                 cmdNf.CommandText = """
+                     CREATE TABLE IF NOT EXISTS NotasFiscais (
+                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                         NumeroRps INTEGER NOT NULL,
+                         ConsultaId INTEGER NOT NULL,
+                         PacienteId INTEGER NOT NULL,
+                         CodigoServico TEXT NOT NULL,
+                         DescricaoServico TEXT NOT NULL,
+                         Discriminacao TEXT NOT NULL,
+                         ValorBruto TEXT NOT NULL,
+                         DescontoPercentual TEXT NOT NULL,
+                         ValorLiquido TEXT NOT NULL,
+                         AliquotaIss TEXT NOT NULL,
+                         ValorIss TEXT NOT NULL,
+                         ChaveHash TEXT NOT NULL,
+                         Status TEXT NOT NULL,
+                         MotivoCancelamento TEXT NULL,
+                         DataEmissao TEXT NOT NULL,
+                         DataCancelamento TEXT NULL,
+                         NumeroNfseOficial TEXT NULL,
+                         LinkNfseOficial TEXT NULL,
+                         FOREIGN KEY (ConsultaId) REFERENCES Consultas(Id) ON DELETE RESTRICT,
+                         FOREIGN KEY (PacienteId) REFERENCES Pacientes(Id) ON DELETE RESTRICT
+                     );
+                     """;
+                 cmdNf.ExecuteNonQuery();
                 }
             }
             finally

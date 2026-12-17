@@ -51,10 +51,17 @@ namespace Clinica_odonto_compII.Controllers
                 .GroupBy(i => i.ConsultaId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
+            var notasPorConsulta = _db.NotasFiscais
+                .Where(n => consultaIds.Contains(n.ConsultaId))
+                .OrderByDescending(n => n.DataEmissao)
+                .ToList()
+                .GroupBy(n => n.ConsultaId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
             ViewBag.Filtro = filtro ?? "todas";
             ViewBag.ItensPorConsulta = porConsulta;
+            ViewBag.NotasPorConsulta = notasPorConsulta;
 
-            // Resumo financeiro rapido pro topo do caixa
             decimal totalRecebido = 0m;
             decimal totalAReceber = 0m;
             foreach (var c in consultas)
@@ -89,7 +96,6 @@ namespace Clinica_odonto_compII.Controllers
 
             if (item?.Consulta == null) return RedirectToAction("Index");
 
-            // Regra: só libera aprovação/pagamento após o dentista finalizar a consulta
             if (!item.Consulta.Finalizada)
             {
                 TempData["Erro"] = "Ação bloqueada: a aprovação e o pagamento só são liberados depois que o dentista finalizar a consulta.";
@@ -134,7 +140,7 @@ namespace Clinica_odonto_compII.Controllers
             _auditoria.Registrar(HttpContext, "Caixa: Consulta Quitada",
                 $"Paciente: {consulta.Paciente?.Nome} | {itens.Count} procedimento(s) — Total líquido R$ {totalLiquido:N2}");
 
-            TempData["Sucesso"] = $"Pagamento integral de R$ {totalLiquido:N2} confirmado para {consulta.Paciente?.Nome}!";
+            TempData["Sucesso"] = $"Pagamento integral de R$ {totalLiquido:N2} confirmado para {consulta.Paciente?.Nome}! Módulo de NFS-e liberado abaixo.";
             return RedirectToAction("Index");
         }
     }

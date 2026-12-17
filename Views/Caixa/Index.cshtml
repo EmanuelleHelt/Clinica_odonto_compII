@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Secretaria — Caixa & Cobranças";
     var itensPorConsulta = ViewBag.ItensPorConsulta as Dictionary<int, List<ItemOrcamento>> ?? new();
+    var notasPorConsulta = ViewBag.NotasPorConsulta as Dictionary<int, List<NotaFiscalServico>> ?? new();
     string filtro = ViewBag.Filtro ?? "todas";
     decimal totalRecebido = ViewBag.TotalRecebido ?? 0m;
     decimal totalAReceber = ViewBag.TotalAReceber ?? 0m;
@@ -9,8 +10,8 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-cash-stack me-2"></i>Caixa & Aprovação de Orçamentos</h3>
-        <span class="text-muted small">Aprovação e recebimento liberados automaticamente após o dentista finalizar a consulta</span>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-cash-stack me-2"></i>Caixa, Cobranças & NFS-e</h3>
+        <span class="text-muted small">Aprovação, pagamento e emissão fiscal liberados após o dentista finalizar a consulta</span>
     </div>
     <div class="btn-group btn-group-sm">
         <a asp-action="Index" asp-route-filtro="todas" class="btn @(filtro == "todas" ? "btn-odonto" : "btn-outline-secondary")">Todos</a>
@@ -47,12 +48,19 @@ else
     @foreach (var c in Model)
     {
         var itens = itensPorConsulta.ContainsKey(c.Id) ? itensPorConsulta[c.Id] : new List<ItemOrcamento>();
+        var notas = notasPorConsulta.ContainsKey(c.Id) ? notasPorConsulta[c.Id] : new List<NotaFiscalServico>();
+        var notaAtiva = notas.FirstOrDefault(n => n.Status == "Emitida");
+        var notasCanceladas = notas.Where(n => n.Status == "Cancelada").ToList();
+
         var subtotal = itens.Sum(i => i.Valor);
         var descPerc = c.DescontoPercentual;
         var descontoVal = Math.Round(subtotal * (descPerc / 100m), 2);
         var totalLiquido = Math.Max(0, subtotal - descontoVal);
         var pagoLiquido = Math.Round(itens.Where(i => i.Status == "Pago").Sum(i => i.Valor) * (1m - (descPerc / 100m)), 2);
         bool tudoPago = itens.Any() && itens.All(i => i.Status == "Pago");
+
+        var resumoProcs = string.Join(", ", itens.Select(i => i.Procedimento));
+        var textoFiscalCopia = $"Tomador: {c.Paciente?.Nome} | CPF: {c.Paciente?.Cpf} | Código Serviço: 04.12 (Odontologia) | Valor Líquido: R$ {totalLiquido:N2} | Profissional: {c.Medico?.Nome} ({c.Medico?.Cro}) | Procedimentos: {resumoProcs}";
 
         <div class="card p-4 mb-4 @(c.Finalizada ? "border-start border-4 border-info" : "border-start border-4 border-secondary opacity-75")">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -80,7 +88,7 @@ else
                 <div class="d-flex flex-wrap gap-2">
                     <a asp-controller="ClinicaExtras" asp-action="OrcamentoPdf" asp-route-consultaId="@c.Id" target="_blank"
                        class="btn btn-sm btn-outline-secondary fw-semibold">
-                        <i class="bi bi-printer me-1"></i> Orçamento / Recibo PDF
+                        <i class="bi bi-printer me-1"></i> Orçamento PDF
                     </a>
                     @if (c.Finalizada && !tudoPago)
                     {
@@ -171,6 +179,184 @@ else
                     <span class="text-success ms-3">Pago: <strong>R$ @pagoLiquido.ToString("N2")</strong></span>
                 </div>
             </div>
+
+            <!-- MÓDULO FISCAL (LIBERADO APÓS FINALIZAÇÃO + QUITAÇÃO) -->
+            @if (c.Finalizada && tudoPago)
+            {
+                <div class="mt-3 p-3 rounded-3 border bg-light small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong style="color:#0b4f5c;"><i class="bi bi-receipt-cutoff me-1"></i>Faturamento Fiscal (NFS-e · 04.12 Odontologia)</strong>
+                            @if (notaAtiva != null)
+                            {
+                                <span class="badge bg-success ms-1">RPS #@notaAtiva.NumeroRps.ToString("D6") Emitido</span>
+                                @if (!string.IsNullOrWhiteSpace(notaAtiva.NumeroNfseOficial))
+                                {
+                                    <span class="badge bg-primary ms-1">Oficial: @notaAtiva.NumeroNfseOficial</span>
+                                }
+                            }
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    data-fiscal="@textoFiscalCopia"
+                                    onclick="copiarDadosFiscais(this)">
+                                <i class="bi bi-clipboard-check me-1"></i>Copiar Dados Fiscais
+                            </button>
+
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-dark dropdown-toggle" data-bs-toggle="dropdown">
+                                    <i class="bi bi-box-arrow-up-right me-1"></i>Site Oficial NFS-e
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end small shadow">
+                                    <li><a class="dropdown-item" href="https://www.nfse.gov.br/emissornacional" target="_blank" rel="noopener">Emissor Nacional NFS-e (gov.br)</a></li>
+                                    <li><a class="dropdown-item" href="https://notacarioca.rio.gov.br" target="_blank" rel="noopener">Nota Carioca (Prefeitura RJ)</a></li>
+                                    <li><a class="dropdown-item" href="https://www.gov.br/nfse/pt-br" target="_blank" rel="noopener">Portal de Consulta NFS-e</a></li>
+                                </ul>
+                            </div>
+
+                            @if (notaAtiva == null)
+                            {
+                                <form asp-controller="NotaFiscal" asp-action="Emitir" method="post" class="d-inline-flex align-items-center gap-1">
+                                    <input type="hidden" name="consultaId" value="@c.Id" />
+                                    <select name="aliquotaIss" class="form-select form-select-sm" style="width:92px;" title="Alíquota ISS">
+                                        <option value="2">ISS 2%</option>
+                                        <option value="3">ISS 3%</option>
+                                        <option value="5">ISS 5%</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-odonto fw-semibold">
+                                        <i class="bi bi-file-earmark-text me-1"></i>Emitir DANFSE
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a asp-controller="NotaFiscal" asp-action="Danfse" asp-route-id="@notaAtiva.Id" target="_blank"
+                                   class="btn btn-sm btn-odonto fw-semibold">
+                                    <i class="bi bi-printer me-1"></i>DANFSE PDF
+                                </a>
+                                <a asp-controller="NotaFiscal" asp-action="Xml" asp-route-id="@notaAtiva.Id"
+                                   class="btn btn-sm btn-outline-primary fw-semibold">
+                                    <i class="bi bi-filetype-xml me-1"></i>XML
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-success fw-semibold"
+                                        data-id="@notaAtiva.Id"
+                                        data-rps="@notaAtiva.NumeroRps.ToString("D6")"
+                                        data-num="@(notaAtiva.NumeroNfseOficial ?? "")"
+                                        data-link="@(notaAtiva.LinkNfseOficial ?? "")"
+                                        onclick="abrirVincularNfse(this)">
+                                    <i class="bi bi-link-45deg me-1"></i>Vincular Oficial
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-id="@notaAtiva.Id"
+                                        data-rps="@notaAtiva.NumeroRps.ToString("D6")"
+                                        onclick="abrirCancelarNfse(this)" title="Cancelar nota fiscal (não exclui)">
+                                    <i class="bi bi-x-octagon"></i>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    @if (notasCanceladas.Any())
+                    {
+                        <div class="mt-2 pt-2 border-top text-muted" style="font-size:.76rem;">
+                            @foreach (var nc in notasCanceladas)
+                            {
+                                <div>
+                                    <i class="bi bi-slash-circle text-danger me-1"></i>
+                                    RPS #@nc.NumeroRps.ToString("D6") cancelado em @nc.DataCancelamento?.ToString("dd/MM/yyyy HH:mm") — Motivo: @nc.MotivoCancelamento
+                                    (<a asp-controller="NotaFiscal" asp-action="Danfse" asp-route-id="@nc.Id" target="_blank">ver registro</a>)
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
         </div>
     }
+}
+
+<!-- MODAL VINCULAR NFS-e OFICIAL -->
+<div class="modal fade" id="modalVincularNfse" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-controller="NotaFiscal" asp-action="VincularOficial" method="post">
+                <input type="hidden" id="vincNotaId" name="id" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" style="color:#0b4f5c;">Vincular NFS-e Oficial — RPS #<span id="vincRps"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    <p class="text-muted">Após emitir a nota real no Emissor Nacional ou na Nota Carioca, informe o número e o link abaixo para liberar a retirada no Portal do Paciente.</p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Número / Chave da NFS-e Oficial</label>
+                        <input id="vincNumero" name="numeroNfseOficial" class="form-control form-control-sm" placeholder="ex: 202600000012345" />
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold">Link Oficial para Retirada (URL https://)</label>
+                        <input id="vincLink" name="linkNfseOficial" type="url" class="form-control form-control-sm" placeholder="https://www.nfse.gov.br/..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success btn-sm fw-semibold">Salvar Vínculo Oficial</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CANCELAR NOTA FISCAL (IMUTABILIDADE) -->
+<div class="modal fade" id="modalCancelarNfse" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-danger">
+            <form asp-controller="NotaFiscal" asp-action="Cancelar" method="post">
+                <input type="hidden" id="cancNotaId" name="id" />
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold">Cancelar RPS #<span id="cancRps"></span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    <p class="text-muted">Por conformidade fiscal e LGPD, notas emitidas não são excluídas — ficam registradas como canceladas com justificativa na auditoria.</p>
+                    <label class="form-label fw-semibold">Justificativa do Cancelamento *</label>
+                    <textarea name="motivoCancelamento" rows="3" class="form-control form-control-sm" minlength="5" required placeholder="ex: Erro nos dados do tomador / reemissão solicitada..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Voltar</button>
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold">Confirmar Cancelamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function copiarDadosFiscais(btn) {
+        const texto = btn.dataset.fiscal || '';
+        navigator.clipboard.writeText(texto).then(() => {
+            const original = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copiado!';
+            btn.classList.replace('btn-outline-secondary', 'btn-success');
+            setTimeout(() => {
+                btn.innerHTML = original;
+                btn.classList.replace('btn-success', 'btn-outline-secondary');
+            }, 1800);
+        });
+    }
+
+    function abrirVincularNfse(btn) {
+        document.getElementById('vincNotaId').value = btn.dataset.id;
+        document.getElementById('vincRps').textContent = btn.dataset.rps;
+        document.getElementById('vincNumero').value = btn.dataset.num || '';
+        document.getElementById('vincLink').value = btn.dataset.link || '';
+        new bootstrap.Modal(document.getElementById('modalVincularNfse')).show();
+    }
+
+    function abrirCancelarNfse(btn) {
+        document.getElementById('cancNotaId').value = btn.dataset.id;
+        document.getElementById('cancRps').textContent = btn.dataset.rps;
+        new bootstrap.Modal(document.getElementById('modalCancelarNfse')).show();
+    }
+</script>
 }

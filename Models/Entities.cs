@@ -288,4 +288,34 @@ namespace Clinica_odonto_compII.Models
         [Required] public string Acao { get; set; } = "";
         public string? Detalhes { get; set; }
     }
+    public class NotaFiscalServico
+    {
+        public int Id { get; set; }
+        public int NumeroRps { get; set; }
+        public int ConsultaId { get; set; }
+        public Consulta? Consulta { get; set; }
+        public int PacienteId { get; set; }
+        public Paciente? Paciente { get; set; }
+
+        [Required] public string CodigoServico { get; set; } = "04.12";
+        [Required] public string DescricaoServico { get; set; } = "Odontologia";
+        public string Discriminacao { get; set; } = "";
+
+        public decimal ValorBruto { get; set; }
+        public decimal DescontoPercentual { get; set; }
+        public decimal ValorLiquido { get; set; }
+        public decimal AliquotaIss { get; set; } = 2.0m;
+        public decimal ValorIss { get; set; }
+
+        [Required] public string ChaveHash { get; set; } = "";
+        /// <summary>Emitida | Cancelada</summary>
+        [Required] public string Status { get; set; } = "Emitida";
+        public string? MotivoCancelamento { get; set; }
+        public DateTime DataEmissao { get; set; } = DateTime.Now;
+        public DateTime? DataCancelamento { get; set; }
+
+        // Vínculo opcional com a nota oficial emitida no portal da Prefeitura / Gov.br
+        public string? NumeroNfseOficial { get; set; }
+        public string? LinkNfseOficial { get; set; }
+    }
 }
