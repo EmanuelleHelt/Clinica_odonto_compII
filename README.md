@@ -1,43 +1,43 @@
 # OdontoCare — Sistema de Gestão Clínica Odontológica
 
-Aplicação web full-stack desenvolvida em **ASP.NET Core 8 (MVC)** com **Entity Framework Core** e **SQLite**, projetada para a gestão operacional, clínica, financeira e regulatória de consultórios odontológicos. A arquitetura segmenta o sistema em quatro módulos independentes com controle de acesso baseado em papéis (**RBAC**), incorporando persistência relacional com migração automática de esquema, regras de imutabilidade documental, rastreabilidade de auditoria (LGPD) e integração opcional com modelos de linguagem (LLMs) compatíveis com o padrão OpenAI.
+Aplicação web full-stack desenvolvida em **ASP.NET Core 8 (MVC)** com **Entity Framework Core** e **SQLite**, projetada para a gestão operacional, clínica, financeira, fiscal e regulatória de consultórios odontológicos. A arquitetura segmenta o sistema em quatro módulos independentes com controle de acesso baseado em papéis (**RBAC**), criptografia de credenciais (**PBKDF2-SHA256**), motor de segurança clínica, assinatura eletrônica em **HTML5 Canvas (TCLE)**, módulo fiscal em ambiente de homologação (**DANFSE/XML**), rastreabilidade de auditoria (**LGPD**) e integração opcional com modelos de linguagem (LLMs) compatíveis com o padrão OpenAI.
 
 ---
 
 ## Arquitetura e Módulos do Sistema
 
-A autenticação é centralizada no controlador `LoginController`, utilizando sessões HTTP (`ISession`) e o filtro customizado `PapelAttribute` para validação de autorização por rota e perfil. Usuários com perfil de paciente podem realizar autocadastro diretamente pela interface de autenticação.
+A autenticação é centralizada no controlador `LoginController`, utilizando sessões HTTP (`ISession`), verificação de senha em tempo constante via `SenhaService` (PBKDF2-SHA256 com salt aleatório) e o filtro customizado `PapelAttribute` para autorização por rota e perfil. A tela de login não expõe credenciais de demonstração e disponibiliza autocadastro para novos pacientes.
 
-### 1. Módulo do Paciente (`/Paciente`, `/Assistente`)
-* **Gestão de Agendamentos:** consulta de atendimentos futuros e histórico clínico, acompanhamento de lembretes e cancelamento com liberação imediata de horário.
-* **Agendamento Online:** interface acoplada ao endpoint REST `/api/agenda/horarios` para verificação em tempo real de disponibilidade por dentista e data, com prevenção de conflitos no servidor (`AgendaService`).
-* **Repositório Documental (Somente Leitura):** visualização de receituários enviados ao histórico, atestados e solicitações de exame, sem permissão de edição.
-* **Assistente Virtual com IA Híbrida:** interface conversacional integrada via `HttpClient` a endpoints compatíveis com a API Chat Completions. O backend realiza injeção de contexto dinâmico (dados institucionais, convênios ativos, corpo clínico e agenda do paciente) e mantém histórico de contexto em sessão. Intenções de agendamento ou triagem acionam a emissão de horários livres clicáveis diretamente no chat. Em caso de indisponibilidade de rede ou ausência de credenciais de API, o controlador executa fallback determinístico offline automaticamente.
+### 1. Módulo do Paciente (`/Paciente`, `/Assistente`, `/Tcle`, `/NotaFiscal`)
+* **Gestão de Agendamentos:** consulta de atendimentos futuros e históricos com acompanhamento do status de validação (`Pendente`, `Confirmada`, `Recusada`), status de lembretes e cancelamento online com liberação imediata de horário.
+* **Agendamento Online:** integrado ao endpoint `/api/agenda/horarios`, aplicando regra de **antecedência mínima de 2 horas** e prevenção de conflitos no servidor (`AgendaService`). Solicitações criadas pelo paciente ingressam com status `Pendente` para validação da Secretaria.
+* **Termos de Consentimento (TCLE Digital):** visualização de termos enviados pelo dentista e assinatura manuscrita diretamente na tela (mouse ou toque em dispositivos móveis via HTML5 Canvas), gerando PDF imutável com selo SHA-256.
+* **Repositório Documental e Fiscal (Somente Leitura):** consulta ao histórico de receituários, atestados, pedidos de exame, DANFSE/XML de homologação e links diretos para retirada da NFS-e nos portais oficiais (Sistema Nacional NFS-e e Nota Carioca).
+* **Assistente Virtual com IA Híbrida:** interface conversacional integrada via `HttpClient` a endpoints no padrão OpenAI Chat Completions, com injeção dinâmica de contexto do banco SQLite, triagem informativa e marcação direta no chat (também sujeita à antecedência mínima e validação da Secretaria). Opera com fallback determinístico offline em caso de indisponibilidade de API.
 
-### 2. Módulo da Secretaria (`/Secretaria`, `/Caixa`)
-* **Cadastro e Manutenção de Pacientes:** operações de criação, edição e busca por nome, CPF, RG ou telefone, vinculação a convênios, registro automático de histórico ponderal (`HistoricoPeso`), preenchimento de anamnese com alertas clínicos e **exclusão lógica (soft delete)** via sinalizador `Ativo`, garantindo preservação histórica.
-* **Gestão da Agenda:** criação, reagendamento, exclusão protegida (bloqueada para atendimentos finalizados ou com documentos emitidos), disparo de lembrete interno e geração de link estruturado para notificação via WhatsApp (`wa.me`).
-* **Gestão do Corpo Clínico:** cadastro e edição de profissionais com validação de unicidade de CRO e criação associada de credenciais de acesso.
-* **Controle de Higienização de Salas:** gerenciamento de status operacional (*Limpa*, *Aguardando Limpeza*, *Em Limpeza*). A finalização de um atendimento pelo dentista altera automaticamente o estado da sala associada para *Aguardando Limpeza*.
-* **Caixa e Faturamento Pós-Consulta (`/Caixa`):** aprovação de procedimentos orçados, baixa parcial ou quitação integral e emissão de orçamento/recibo para impressão. A validação de servidor bloqueia qualquer aprovação ou registro de pagamento enquanto a consulta associada não estiver marcada como finalizada (`Finalizada == true`).
+### 2. Módulo da Secretaria (`/Secretaria`, `/Caixa`, `/NotaFiscal`)
+* **Gestão de Pacientes:** cadastro, edição, busca (nome, CPF, RG ou telefone), vinculação a convênios, registro automático de histórico ponderal (`HistoricoPeso`), ficha de anamnese com alertas clínicos e **exclusão lógica (soft delete)** via sinalizador `Ativo`.
+* **Validação e Gestão da Agenda:** fila priorizada de aprovação/recusa para solicitações oriundas do Portal do Paciente ou Assistente Virtual (recusa libera automaticamente o horário), agendamento, reagendamento, exclusão protegida, lembrete interno e link estruturado para WhatsApp (`wa.me`).
+* **Gestão do Corpo Clínico e Salas:** cadastro/edição de dentistas (validação de CRO único) e controle operacional de higienização de salas (*Limpa*, *Aguardando Limpeza*, *Em Limpeza*), atualizado automaticamente ao término de cada consulta.
+* **Caixa Pós-Consulta (`/Caixa`):** aprovação de procedimentos, baixa individual ou quitação integral e impressão de orçamento em PDF. A validação no servidor bloqueia qualquer aprovação ou recebimento enquanto a consulta não estiver finalizada pelo dentista.
+* **Módulo Fiscal de Homologação (`/NotaFiscal`):** liberado exclusivamente após finalização da consulta e quitação integral no Caixa. Gera **DANFSE** (com marca d'água *SEM VALOR FISCAL — HOMOLOGAÇÃO*, código **04.12 — Odontologia**, cálculo de **ISS** entre 2% e 5%, CPF/CRO para IRPF/DMED e hash **SHA-256**), exporta **XML** no padrão DPS/NFS-e, oferece cópia estruturada dos dados fiscais, atalhos para o **Emissor Nacional NFS-e** e **Nota Carioca**, vinculação de número/link da nota oficial (liberada ao paciente) e **cancelamento auditado sem exclusão física**.
 
-### 3. Módulo do Dentista (`/Medico`, `/ClinicaExtras`)
-* **Painel de Agenda:** exibição destacada dos atendimentos do dia corrente, listagem completa e filtragem dedicada para consultas de retorno.
+### 3. Módulo do Dentista (`/Medico`, `/ClinicaExtras`, `/Tcle`)
+* **Painel de Agenda:** exibe exclusivamente consultas validadas (`StatusValidacao == "Confirmada"`), com destaque para os atendimentos do dia corrente e filtro de retornos.
 * **Ambiente de Atendimento em Abas:**
-  1. **Prontuário e Triagem:** editor de evolução clínica com carregamento de modelo base configurável, histórico de consultas anteriores, registro de sinais vitais (pressão arterial, frequência cardíaca, SpO2 e glicemia) e classificação de risco cirúrgico **ASA (I–IV)** com geração automática de alertas críticos e de atenção.
-  2. **Odontograma Interativo (Padrão FDI 11–48):** representação interativa das arcadas com persistência assíncrona em formato JSON (`OdontogramaJson`) vinculada ao cadastro do paciente.
-  3. **Documentos Clínicos:** emissão, listagem e renderização para impressão/PDF de receituários com múltiplos itens, atestados (com modelo base e código CID-10) e pedidos de exame. Inclui links externos para assinatura digital via **Assinador GOV.BR** e **Prescrição Eletrônica do CFO (ICP-Brasil)**.
-  4. **Orçamento / Plano de Tratamento:** montagem de plano restrita aos procedimentos ativos definidos na tabela oficial da Administração, sem permissão de edição manual de preços. Permite aplicação de desconto percentual global sujeito à validação de servidor contra o teto máximo configurado pelo administrador.
-  5. **Agendamento de Retorno:** marcação vinculada à consulta de origem utilizando a grade de horários livres do profissional.
-* **Recursos de Segurança e Apoio Clínico:** barra fixa de alertas de anamnese e sinais críticos, geração sob demanda de **Briefing Clínico por IA** (síntese estruturada de riscos, odontograma, histórico e prescrições anteriores, com fallback determinístico) e modal de **Protocolo de Emergências Médicas (SAMU 192)** preenchido dinamicamente com dados da clínica e do paciente.
+  1. **Prontuário e Triagem:** evolução clínica com prontuário base personalizável, histórico de consultas anteriores, sinais vitais (PA, FC, SpO2 e glicemia) e classificação de risco cirúrgico **ASA (I–IV)** com alertas automáticos.
+  2. **Odontograma Interativo (Padrão FDI 11–48):** mapeamento clicável das arcadas persistido em JSON (`OdontogramaJson`).
+  3. **Documentos Clínicos e TCLE:** emissão de receituários com múltiplos medicamentos e validação sanitária ANVISA (Simples, Antimicrobiano RDC 471/2021 e Controle Especial Lista C1 Portaria 344/98 com limite de 3 substâncias), atestados com CID-10, pedidos de exame (com atalhos para Assinador GOV.BR e Prescrição Eletrônica CFO) e **TCLE Digital** (modelos prontos com coleta presencial no Canvas ou envio para assinatura remota no Portal do Paciente).
+  4. **Orçamento / Plano de Tratamento:** restrito à tabela oficial da Administração, sem edição manual de preços, com desconto limitado ao teto administrativo validado no servidor.
+  5. **Retorno:** marcação vinculada à consulta de origem respeitando a grade de disponibilidade.
+* **Motor de Segurança Clínica:** faixa fixa de alertas (Anamnese e sinais vitais críticos), **Alerta Cruzado em tempo real e no servidor (Anamnese × Receituário)** detectando contraindicações farmacológicas (beta-lactâmicos, AINEs em gestantes/anticoagulados/hipertensos, corticoides em diabéticos, anestésicos e alergias registradas) com bloqueio e registro auditado de ciência técnica, **Briefing Clínico por IA** e modal de **Protocolo de Emergências Médicas (SAMU 192)**.
 * **Configurações Clínicas (`/Medico/ClinicaConfig`):** manutenção de códigos CID-10, catálogo de medicamentos e modelos de prontuário e atestado base.
 
 ### 4. Módulo da Administração (`/Admin`, `/TabelaPrecos`)
-* **Dashboard Operacional e Financeiro:** visualização de indicadores consolidados, gráficos interativos (**Chart.js**) de movimentação por data e distribuição por canal de agendamento, cálculo de receita líquida (Recebido, A Receber e Total Orçado considerando descontos aplicados) e tabela de produtividade/receita por profissional.
-* **Tabela de Preços e Política de Descontos (`/TabelaPrecos`):** controle centralizado de procedimentos, categorias, valores-base e definição do percentual máximo de desconto (`TetoDescontoPercentual`) autorizado para os dentistas.
-* **Gestão de Usuários e Equipe:** cadastro, edição, ativação/inativação e exclusão protegida de contas administrativas, clínicas e de recepção, preservando integridade referencial para registros com histórico vinculado.
-* **Convênios e Dados Institucionais:** manutenção de planos odontológicos (Registro ANS) e informações do consultório refletidas automaticamente nos cabeçalhos documentais e no contexto do Assistente Virtual.
-* **Auditoria e Exportação de Dados:** consulta filtrável ao log cronológico de auditoria (`LogsAuditoria`) e exportação de relatórios em **CSV (UTF-8 com BOM, delimitador `;`)** para Consultas, Financeiro e Auditoria, estruturados para importação direta no Microsoft Excel.
+* **Dashboard Operacional e Financeiro:** indicadores consolidados, gráficos interativos (**Chart.js**) de movimentação por data e canal de agendamento, cálculo de receita líquida (Recebido, A Receber e Total Orçado) e desempenho/receita por profissional.
+* **Tabela de Preços e Política de Descontos (`/TabelaPrecos`):** controle centralizado de procedimentos, valores-base e definição do percentual máximo de desconto (`TetoDescontoPercentual`).
+* **Gestão de Usuários, Convênios e Consultório:** manutenção de contas, planos odontológicos (Registro ANS) e dados institucionais.
+* **Auditoria LGPD e Exportação CSV:** visualização filtrável da trilha de auditoria (`LogsAuditoria`) e exportação em **CSV (UTF-8 com BOM, delimitador `;`)** para Consultas (anonimizadas), Financeiro e Auditoria.
 
 ---
 
@@ -46,7 +46,8 @@ A autenticação é centralizada no controlador `LoginController`, utilizando se
 ### Backend e Persistência
 * **Runtime / Framework:** .NET 8.0 SDK / ASP.NET Core MVC (Razor Views, Session Middleware).
 * **ORM e Banco de Dados:** `Microsoft.EntityFrameworkCore.Sqlite` (`v8.0.11`) com banco embarcado SQLite (`clinica.db`).
-* **Inicialização e Evolução de Esquema:** executada automaticamente no startup via `DbInitializer.Seed()`, combinando `EnsureCreated()` com rotinas idempotentes de verificação (`PRAGMA table_info`, `ALTER TABLE` e `CREATE TABLE IF NOT EXISTS`) para compatibilidade com bancos existentes.
+* **Segurança e XML:** bibliotecas nativas `System.Security.Cryptography` (PBKDF2-SHA256 e SHA-256) e `System.Xml.Linq`, sem dependências externas adicionais.
+* **Inicialização e Migração:** executada automaticamente no startup via `DbInitializer.Seed()`, realizando criação, atualização idempotente de esquema (`PRAGMA table_info`, `ALTER TABLE`, `CREATE TABLE IF NOT EXISTS`) e migração automática de senhas legadas para hash PBKDF2.
 
 ### Frontend (via CDN)
 * **Bootstrap:** `5.3.3`
@@ -54,15 +55,15 @@ A autenticação é centralizada no controlador `LoginController`, utilizando se
 * **Chart.js:** `4.4.3`
 
 ### Integração de Inteligência Artificial (Opcional)
-* Implementada nativamente com `System.Net.Http.HttpClient` e `System.Text.Json`, sem pacotes de terceiros.
-* Compatível com qualquer endpoint no padrão OpenAI Chat Completions (Google Gemini API, Groq, OpenAI, LM Studio ou Ollama).
+* Implementada nativamente com `System.Net.Http.HttpClient` e `System.Text.Json`.
+* Compatível com endpoints no padrão OpenAI Chat Completions (Google Gemini API, Groq, OpenAI, LM Studio ou Ollama).
 
 ---
 
 ## Pré-requisitos
 
 * [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) instalado.
-* Navegador web atualizado e conectividade de rede para carregamento dos ativos de frontend via CDN (e chamadas a APIs externas de IA, quando habilitadas).
+* Navegador web atualizado e conectividade de rede para carregamento dos ativos de frontend via CDN (e chamadas de IA em nuvem, quando configuradas).
 
 Verificação do ambiente:
 ```bash
@@ -80,26 +81,14 @@ cd Clinica_odonto_compII
 ```
 
 ### 2. Configuração da API de IA (Opcional)
-Credenciais de API não devem ser armazenadas no arquivo `appsettings.json` versionado. Para habilitar a integração com IA, crie um arquivo `appsettings.Development.json` na raiz do projeto (previamente listado no `.gitignore`):
+Credenciais de API não devem ser armazenadas no `appsettings.json` versionado. Para habilitar a integração com IA, crie `appsettings.Development.json` na raiz do projeto (ignorado pelo `.gitignore`):
 
-**Configuração para provedor em nuvem (exemplo: Google Gemini API):**
 ```json
 {
   "IA": {
     "Endpoint": "[https://generativelanguage.googleapis.com/v1beta/openai/chat/completions](https://generativelanguage.googleapis.com/v1beta/openai/chat/completions)",
     "ApiKey": "INSIRA_SUA_CHAVE_DE_API",
     "Modelo": "gemini-2.5-flash"
-  }
-}
-```
-
-**Configuração para inferência local (exemplo: LM Studio):**
-```json
-{
-  "IA": {
-    "Endpoint": "http://localhost:1234/v1/chat/completions",
-    "ApiKey": "local",
-    "Modelo": "identificador-do-modelo-local"
   }
 }
 ```
@@ -113,11 +102,11 @@ dotnet build
 dotnet run
 ```
 
-Na primeira execução, o arquivo `clinica.db` será gerado automaticamente na raiz da aplicação com carga inicial de demonstração (usuários, dentistas, convênios, salas, códigos CID-10, medicamentos e tabela oficial de procedimentos). O endereço local de acesso (`http://localhost:5xxx` ou `https://localhost:7xxx`) será exibido na saída padrão do terminal.
+Na primeira execução, o arquivo `clinica.db` é criado automaticamente com dados iniciais de demonstração e senhas persistidas em hash PBKDF2-SHA256.
 
 ---
 
-## Credenciais de Demonstração
+## Credenciais de Demonstração (Seed Inicial)
 
 | Perfil | Login | Senha |
 | :--- | :--- | :--- |
@@ -135,34 +124,40 @@ Na primeira execução, o arquivo `clinica.db` será gerado automaticamente na r
 Clinica_odonto_compII/
 ├── Controllers/
 │   ├── AdminController.cs           # Dashboard, faturamento, usuarios, convenios, auditoria e CSV
-│   ├── AgendaApiController.cs       # Endpoint JSON de consulta de disponibilidade de horarios
-│   ├── AssistenteController.cs      # Integracao LLM com contexto do banco, fallback e agendamento
+│   ├── AgendaApiController.cs       # Endpoint JSON de disponibilidade (com regra de 2h)
+│   ├── AssistenteController.cs      # Assistente virtual com IA hibrida, fallback e agendamento
 │   ├── CaixaController.cs           # Aprovacao e recebimento pos-consulta pela Secretaria
 │   ├── ClinicaExtrasController.cs   # Sinais vitais/ASA, orcamento tabelado, desconto e PDF
-│   ├── LoginController.cs           # Autenticacao, gerenciamento de sessao e autocadastro
-│   ├── MedicoController.cs          # Agenda clinica, prontuario, odontograma, documentos e briefing IA
+│   ├── LoginController.cs           # Autenticacao PBKDF2, sessao e autocadastro de paciente
+│   ├── MedicoController.cs          # Agenda, prontuario, odontograma, docs, alerta cruzado e IA
+│   ├── NotaFiscalController.cs      # Homologacao fiscal: DANFSE, XML, vinculo oficial e cancelamento
 │   ├── PacienteController.cs        # Portal do paciente e marcacao online
-│   ├── SecretariaController.cs      # Pacientes, consultas, lembretes, dentistas e salas
-│   └── TabelaPrecosController.cs    # Tabela oficial de procedimentos e teto de desconto
+│   ├── SecretariaController.cs      # Validacao de agenda, pacientes, lembretes, dentistas e salas
+│   ├── TabelaPrecosController.cs    # Tabela oficial de procedimentos e teto de desconto
+│   └── TcleController.cs            # TCLE digital com assinatura em Canvas, SHA-256 e PDF
 ├── Data/
-│   └── AppDbContext.cs              # Contexto EF Core, seed inicial e migracao idempotente SQLite
+│   └── AppDbContext.cs              # Contexto EF Core, interceptador PBKDF2, seed e auto-migracao
 ├── Filters/
-│   └── PapelAttribute.cs            # Filtro de autorizacao RBAC baseado em sessao
+│   └── PapelAttribute.cs            # Controle de acesso RBAC baseado em sessao
 ├── Models/
-│   └── Entities.cs                  # Entidades de dominio e modelos de persistencia
+│   └── Entities.cs                  # Entidades de dominio (incluindo NotaFiscalServico e TermoConsentimento)
 ├── Services/
-│   ├── AgendaService.cs             # Regras de negocio para agendamento e validacao de conflitos
-│   └── AuditoriaService.cs          # Servico de registro de trilha de auditoria (LGPD)
+│   ├── AgendaService.cs             # Regras de agendamento, antecedencia de 2h e validacao
+│   ├── AuditoriaService.cs          # Registro imutavel de trilha de auditoria (LGPD)
+│   ├── SegurancaClinicaService.cs   # Motor de alerta cruzado Anamnese x Receituario
+│   └── SenhaService.cs              # Hash PBKDF2-SHA256 com salt aleatorio e verificacao segura
 ├── Views/
-│   ├── Admin/                       # Views do painel administrativo e auditoria
-│   ├── Caixa/                       # Views de controle financeiro da recepcao
+│   ├── Admin/                       # Dashboard, Auditoria, Usuarios, Convenios e Consultorio
+│   ├── Caixa/                       # Cobranca pos-consulta e controles fiscais
 │   ├── ClinicaExtras/               # Template de impressao de orcamento
-│   ├── Login/                       # Autenticacao e cadastro de pacientes
-│   ├── Medico/                      # Agenda, atendimento em abas, documentos e configuracoes
-│   ├── Paciente/                    # Portal do paciente, chat assistente e agendamento
-│   ├── Secretaria/                  # Gestao de recepcao, pacientes, consultas e salas
+│   ├── Login/                       # Autenticacao e autocadastro
+│   ├── Medico/                      # Agenda, Atendimento em abas, documentos e configuracoes
+│   ├── NotaFiscal/                  # Espelho imprimivel DANFSE (homologacao)
+│   ├── Paciente/                    # Portal do paciente, chat IA, TCLEs e notas fiscais
+│   ├── Secretaria/                  # Pacientes, validacao de consultas, dentistas e salas
 │   ├── Shared/                      # Layout mestre e navegacao condicional por perfil
-│   └── TabelaPrecos/                # Gestao administrativa de precos e descontos
+│   ├── TabelaPrecos/                # Gestao administrativa de precos e descontos
+│   └── Tcle/                        # Criacao, tela de assinatura Canvas (mobile/desktop) e PDF
 ├── Program.cs
 ├── appsettings.json
 └── Clinica_odonto_compII.csproj
@@ -172,9 +167,10 @@ Clinica_odonto_compII/
 
 ## Regras de Negócio, Segurança e Conformidade Regulatória
 
-* **Segregação de Dados Clínicos (RNF020 / LGPD):** o perfil administrativo tem acesso restrito a métricas agregadas, indicadores financeiros e exportações anonimizadas, sem visualização de prontuários ou fichas médicas individuais.
-* **Exclusão Lógica Obrigatória (RNF007):** pacientes não são removidos fisicamente da base de dados; a inativação preserva a integridade referencial e o histórico legal de atendimentos.
-* **Imutabilidade Pós-Atendimento (RNF022):** após a finalização da consulta, tanto a camada de interface quanto os endpoints POST do servidor bloqueiam alterações ou exclusões de prontuário, receituários, atestados e pedidos de exame.
-* **Segregação Financeira:** a definição de preços e do teto de desconto compete exclusivamente à Administração; a seleção técnica de procedimentos ao Dentista; e a aprovação/baixa de pagamento exclusivamente à Secretaria após o encerramento da consulta.
-* **Validação Sanitária de Prescrições (ANVISA):** o módulo de receituário suporta múltiplos medicamentos por prescrição e aplica restrição no cliente e no servidor para receituários de **Controle Especial — Lista C1 (Portaria SVS/MS nº 344/1998)**, limitando a emissão ao máximo legal de 3 substâncias, além de sinalizar regras de validade e retenção para **Antimicrobianos (RDC nº 471/2021)** e exigência de assinatura digital qualificada (ICP-Brasil) ou talonário oficial conforme a classe terapêutica.
-* **Rastreabilidade:** operações críticas (alterações de tabela de preços, política de descontos, tentativas de desconto acima do teto, registros de triagem, baixas de caixa, gestão de usuários e exportações) são gravadas na tabela `LogsAuditoria` com timestamp, login e perfil executor.
+* **Proteção de Credenciais:** todas as senhas são armazenadas exclusivamente com hash **PBKDF2-SHA256** (100.000 iterações e salt aleatório de 128 bits), com interceptação automática no `AppDbContext` e validação em tempo constante (`FixedTimeEquals`).
+* **Segregação de Dados Clínicos (RNF020 / LGPD):** a Administração acessa apenas métricas agregadas, indicadores financeiros e exportações anonimizadas, sem visualização de prontuários individuais.
+* **Exclusão Lógica Obrigatória (RNF007):** registros de pacientes utilizam inativação lógica (`Ativo = false`), preservando integralmente o histórico legal.
+* **Imutabilidade Pós-Atendimento e Documental (RNF022):** após a finalização da consulta, prontuário, receitas, atestados, pedidos de exame e emissão de novos TCLEs são bloqueados no cliente e no servidor. TCLEs assinados e notas fiscais emitidas são imutáveis.
+* **Validação Sanitária e Segurança Farmacológica (ANVISA):** suporte a múltiplos medicamentos por receita com teto legal de 3 substâncias para **Controle Especial — Lista C1 (Portaria SVS/MS nº 344/1998)**, sinalização para **Antimicrobianos (RDC nº 471/2021)** e cruzamento automático entre Anamnese e fármacos prescritos.
+* **Segregação Financeira e Homologação Fiscal:** preços e teto de desconto pertencem à Administração; orçamento ao Dentista; cobrança e faturamento fiscal à Secretaria somente após finalização da consulta. Notas fiscais de homologação exibem aviso legal de ausência de valor fiscal até emissão nos portais governamentais e jamais são excluídas fisicamente (apenas canceladas com justificativa auditada).
+* **Rastreabilidade:** alterações de tabela de preços, política de descontos, bloqueios ou sobreescritas de risco clínico, triagem, baixas de caixa, emissões/cancelamentos/vínculos de NFS-e, assinaturas de TCLE, gestão de usuários e exportações são registrados na tabela `LogsAuditoria`.
