@@ -148,32 +148,23 @@ namespace Clinica_odonto_compII.Models
         public Medico? Medico { get; set; }
         public int? SalaId { get; set; }
         public Sala? Sala { get; set; }
-
         [Required] public DateTime Data { get; set; }
         [Required] public string Horario { get; set; } = "09:00";
         [Required] public string Procedimento { get; set; } = "";
         public string? Prontuario { get; set; }
-
-        /// <summary>RNF022: Quando true, trava Receita, Atestado e Pedido de Exame.</summary>
         public bool Finalizada { get; set; } = false;
         public bool EhRetorno { get; set; } = false;
         public int? ConsultaOrigemId { get; set; }
-
-        /// <summary>RNF017: Controle de lembrete ao paciente.</summary>
         public bool LembreteEnviado { get; set; } = false;
         public DateTime? DataLembrete { get; set; }
-
-        /// <summary>Recepcao | Dentista | PortalPaciente | AssistenteVirtual</summary>
         public string OrigemAgendamento { get; set; } = "Recepcao";
-
-        // Triagem Clínica: Sinais Vitais, ASA e Desconto
+        [Required] public string StatusValidacao { get; set; } = "Confirmada";
         public string? PressaoArterial { get; set; }
         public int? FrequenciaCardiaca { get; set; }
         public int? SaturacaoO2 { get; set; }
         public int? Glicemia { get; set; }
         public string? ClassificacaoAsa { get; set; }
         public decimal DescontoPercentual { get; set; } = 0m;
-
         public List<Receituario> Receituarios { get; set; } = new();
         public List<Atestado> Atestados { get; set; } = new();
         public List<PedidoExame> PedidosExame { get; set; } = new();

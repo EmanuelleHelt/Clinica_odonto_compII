@@ -330,7 +330,7 @@ namespace Clinica_odonto_compII.Controllers
             return Json(new
             {
                 sucesso = true,
-                mensagem = $"✅ Agendado com sucesso! {req.Procedimento} com {med?.Nome} em {data:dd/MM/yyyy} às {req.Horario}."
+                mensagem = $"⏳ Solicitação registrada! {req.Procedimento} com {med?.Nome} em {data:dd/MM/yyyy} às {req.Horario}. Aguarde a validação da Secretaria para confirmação."
             });
         }
 

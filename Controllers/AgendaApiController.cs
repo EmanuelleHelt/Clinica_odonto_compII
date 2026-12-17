@@ -9,16 +9,21 @@ namespace Clinica_odonto_compII.Controllers
     public class AgendaApiController : ControllerBase
     {
         private readonly AgendaService _agenda;
-        public AgendaApiController(AgendaService agenda) => _agenda = agenda;
+
+        public AgendaApiController(AgendaService agenda)
+        {
+            _agenda = agenda;
+        }
 
         [HttpGet("horarios")]
-        public IActionResult ObterHorarios(DateTime? data, int medicoId)
+        public IActionResult Horarios(string data, int medicoId)
         {
-            if (data == null || medicoId <= 0)
-                return Ok(new { ocupados = Array.Empty<string>(), livres = AgendaService.HorariosPadrao });
+            if (!DateTime.TryParse(data, out var dia))
+                return BadRequest(new { erro = "Data inválida." });
 
-            var ocupados = _agenda.ObterHorariosOcupados(data.Value, medicoId);
-            var livres = _agenda.ObterHorariosLivres(data.Value, medicoId);
+            var ocupados = _agenda.ObterHorariosOcupados(dia, medicoId);
+            var livres = _agenda.ObterHorariosLivres(dia, medicoId);
+
             return Ok(new { ocupados, livres });
         }
     }

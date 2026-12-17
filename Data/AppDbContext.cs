@@ -236,7 +236,8 @@ namespace Clinica_odonto_compII.Data
                     ("SaturacaoO2", "INTEGER NULL"),
                     ("Glicemia", "INTEGER NULL"),
                     ("ClassificacaoAsa", "TEXT NULL"),
-                    ("DescontoPercentual", "TEXT NOT NULL DEFAULT '0'")
+                    ("DescontoPercentual", "TEXT NOT NULL DEFAULT '0'"),
+                    ("StatusValidacao", "TEXT NOT NULL DEFAULT 'Confirmada'")
                 };
 
                 foreach (var (nome, def) in novasConsultas)

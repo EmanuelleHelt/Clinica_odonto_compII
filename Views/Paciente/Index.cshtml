@@ -57,6 +57,24 @@
                                         <span class="text-muted">@c.Horario</span>
                                     </td>
                                     <td>
+                                        @if (c.StatusValidacao == "Pendente")
+                                        {
+                                            <span class="badge bg-warning text-dark">Aguardando validação da Secretaria</span>
+                                        }
+                                        else if (c.StatusValidacao == "Recusada")
+                                        {
+                                            <span class="badge bg-danger">Recusada pela Secretaria</span>
+                                        }
+                                        else if (c.Finalizada)
+                                        {
+                                            <span class="badge bg-secondary">Finalizada</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">Confirmada</span>
+                                        }
+                                    </td>
+                                    <td>
                                         @c.Procedimento
                                         @if (c.EhRetorno)
                                         {

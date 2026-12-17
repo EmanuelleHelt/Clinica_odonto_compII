@@ -49,17 +49,17 @@ namespace Clinica_odonto_compII.Controllers
             var hoje = DateTime.Today;
 
             var consultasHoje = _db.Consultas
-                .Include(c => c.Paciente)
-                .Include(c => c.Sala)
-                .Where(c => c.MedicoId == medicoId.Value && c.Data == hoje)
-                .OrderBy(c => c.Horario)
-                .ToList();
+             .Include(c => c.Paciente)
+             .Include(c => c.Sala)
+             .Where(c => c.MedicoId == medicoId.Value && c.Data == hoje && c.StatusValidacao == "Confirmada")
+             .OrderBy(c => c.Horario)
+             .ToList();
 
-            var query = _db.Consultas
-                .Include(c => c.Paciente)
-                .Include(c => c.Sala)
-                .Where(c => c.MedicoId == medicoId.Value)
-                .AsQueryable();
+         var query = _db.Consultas
+             .Include(c => c.Paciente)
+             .Include(c => c.Sala)
+             .Where(c => c.MedicoId == medicoId.Value && c.StatusValidacao == "Confirmada")
+             .AsQueryable();
 
             if (!mostrarTodas)
                 query = query.Where(c => c.Data >= hoje);
@@ -211,7 +211,14 @@ namespace Clinica_odonto_compII.Controllers
         }
 
         [HttpPost]
-        public IActionResult AdicionarReceita(int consultaId, string medicamentoDose, string quantidade, string? posologiaTempo, string? cidCodigo, bool enviadaHistorico = true)
+        public IActionResult AdicionarReceita(
+            int consultaId,
+            string? tipoReceita,
+            string[]? medicamentoDose,
+            string[]? quantidade,
+            string[]? posologiaTempo,
+            string? cidCodigo,
+            bool enviadaHistorico = true)
         {
             var medicoId = GetMedicoId();
             var consulta = _db.Consultas.FirstOrDefault(c => c.Id == consultaId && c.MedicoId == medicoId);
@@ -220,7 +227,39 @@ namespace Clinica_odonto_compII.Controllers
             if (consulta.Finalizada)
             {
                 TempData["Erro"] = "Consulta já finalizada: não é permitido emitir ou alterar receitas (RNF022).";
-                return RedirectToAction("Atendimento", new { id = consultaId });
+                return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
+            }
+
+            var tipo = tipoReceita is "Antimicrobiano" or "ControleEspecial" ? tipoReceita : "Simples";
+            var itens = new List<ItemReceita>();
+            int totalLinhas = medicamentoDose?.Length ?? 0;
+
+            for (int i = 0; i < totalLinhas; i++)
+            {
+                var med = (medicamentoDose?[i] ?? "").Trim();
+                var qtd = (quantidade != null && i < quantidade.Length ? quantidade[i] : "")?.Trim() ?? "";
+                var pos = (posologiaTempo != null && i < posologiaTempo.Length ? posologiaTempo[i] : "")?.Trim();
+
+                if (string.IsNullOrWhiteSpace(med)) continue;
+
+                itens.Add(new ItemReceita
+                {
+                    MedicamentoDose = med,
+                    Quantidade = string.IsNullOrWhiteSpace(qtd) ? "Uso conforme prescrição" : qtd,
+                    PosologiaTempo = pos
+                });
+            }
+
+            if (!itens.Any())
+            {
+                TempData["Erro"] = "Informe pelo menos 1 medicamento no receituário.";
+                return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
+            }
+
+            if (tipo == "ControleEspecial" && itens.Count > 3)
+            {
+                TempData["Erro"] = "Bloqueado (Portaria SVS/MS nº 344/1998): Receituário de Controle Especial (Lista C1) permite no máximo 3 substâncias por folha.";
+                return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
             }
 
             _db.Receituarios.Add(new Receituario
@@ -228,19 +267,22 @@ namespace Clinica_odonto_compII.Controllers
                 ConsultaId = consulta.Id,
                 PacienteId = consulta.PacienteId,
                 MedicoId = consulta.MedicoId,
-                MedicamentoDose = medicamentoDose.Trim(),
-                Quantidade = quantidade.Trim(),
-                PosologiaTempo = posologiaTempo?.Trim(),
+                TipoReceita = tipo,
+                ItensJson = JsonSerializer.Serialize(itens),
+                MedicamentoDose = string.Join(" + ", itens.Select(x => x.MedicamentoDose)),
+                Quantidade = itens.Count == 1 ? itens[0].Quantidade : $"{itens.Count} medicamentos prescritos",
+                PosologiaTempo = itens.Count == 1
+                    ? itens[0].PosologiaTempo
+                    : string.Join(" | ", itens.Select((x, idx) => $"{idx + 1}) {x.MedicamentoDose} ({x.Quantidade}): {x.PosologiaTempo}")),
                 CidCodigo = string.IsNullOrWhiteSpace(cidCodigo) ? null : cidCodigo.Trim(),
                 DataCriacao = DateTime.Now,
                 EnviadaHistorico = enviadaHistorico
             });
             _db.SaveChanges();
 
-            TempData["Sucesso"] = enviadaHistorico
-                ? "Receita emitida e enviada ao histórico do paciente (RNF019)!"
-                : "Receita emitida!";
-            return RedirectToAction("Atendimento", new { id = consultaId });
+            TempData["Sucesso"] = $"Receituário ({tipo}) emitido com {itens.Count} medicamento(s)!" +
+                (enviadaHistorico ? " Enviado ao histórico do paciente (RNF019)." : "");
+            return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
         }
 
         [HttpPost]

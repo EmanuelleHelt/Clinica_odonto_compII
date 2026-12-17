@@ -288,8 +288,13 @@ namespace Clinica_odonto_compII.Controllers
             ViewBag.Pacientes = _db.Pacientes.Where(p => p.Ativo).OrderBy(p => p.Nome).ToList();
             ViewBag.Medicos = _db.Medicos.OrderBy(m => m.Nome).ToList();
             ViewBag.Salas = _db.Salas.OrderBy(s => s.Nome).ToList();
-
-            return View(query.OrderBy(c => c.Data).ThenBy(c => c.Horario).ToList());
+            var lista = query
+             .OrderByDescending(c => c.StatusValidacao == "Pendente")
+             .ThenBy(c => c.Data)
+             .ThenBy(c => c.Horario)
+             .ToList();
+            ViewBag.PendentesCount = lista.Count(c => c.StatusValidacao == "Pendente");
+            return View(lista);
         }
 
         [HttpPost]
@@ -388,6 +393,37 @@ namespace Clinica_odonto_compII.Controllers
             TempData["Sucesso"] = $"🔔 Lembrete enviado para {consulta.Paciente?.Nome} ({destino}): consulta com {consulta.Medico?.Nome} em {consulta.Data:dd/MM/yyyy} às {consulta.Horario}.";
             return RedirectToAction("Consultas");
         }
+        [HttpPost]
+        public IActionResult AprovarConsulta(int id)
+        {
+            var consulta = _db.Consultas.Include(c => c.Paciente).FirstOrDefault(c => c.Id == id);
+            if (consulta == null) return RedirectToAction("Consultas");
+
+            consulta.StatusValidacao = "Confirmada";
+            _db.SaveChanges();
+
+            TempData["Sucesso"] = $"Consulta de {consulta.Paciente?.Nome} ({consulta.Data:dd/MM/yyyy} às {consulta.Horario}) validada e enviada para a agenda do dentista!";
+            return RedirectToAction("Consultas");
+        }
+
+        [HttpPost]
+        public IActionResult RecusarConsulta(int id)
+        {
+            var consulta = _db.Consultas.Include(c => c.Paciente).FirstOrDefault(c => c.Id == id);
+            if (consulta == null) return RedirectToAction("Consultas");
+
+            if (consulta.Finalizada)
+            {
+                TempData["Erro"] = "Consultas finalizadas não podem ser recusadas.";
+                return RedirectToAction("Consultas");
+            }
+
+            consulta.StatusValidacao = "Recusada";
+            _db.SaveChanges();
+
+            TempData["Sucesso"] = $"Solicitação de {consulta.Paciente?.Nome} recusada e horário liberado novamente na agenda.";
+            return RedirectToAction("Consultas");
+        }
 
         // ==================== DENTISTAS (RF010 / RNF002) ====================
         public IActionResult Dentistas(string? pesquisa)
@@ -481,7 +517,7 @@ namespace Clinica_odonto_compII.Controllers
             return RedirectToAction("Dentistas");
         }
 
-        // ==================== LIMPEZA DE SALAS (RNF021) ====================
+        // ==================== LIMPEZA DE SALAS ====================
         public IActionResult Salas()
         {
             return View(_db.Salas.OrderBy(s => s.Nome).ToList());
