@@ -1,0 +1,137 @@
+@{
+    string tipo = ViewBag.Tipo ?? "";
+    var clinica = ViewBag.Consultorio as Consultorio;
+    var rec = ViewBag.Doc as Receituario;
+    var at = ViewBag.Doc as Atestado;
+    var ex = ViewBag.Doc as PedidoExame;
+
+    var paciente = rec?.Paciente ?? at?.Paciente ?? ex?.Paciente;
+    var medico = rec?.Medico ?? at?.Medico ?? ex?.Medico;
+    var dataEmissao = rec?.DataCriacao ?? at?.DataCriacao ?? ex?.DataCriacao ?? DateTime.Now;
+    var titulo = tipo switch
+    {
+        "receita" => "RECEITUÁRIO ODONTOLÓGICO",
+        "atestado" => "ATESTADO ODONTOLÓGICO",
+        _ => "SOLICITAÇÃO DE EXAMES"
+    };
+    ViewData["Title"] = titulo;
+}
+
+<!-- BARRA DE AÇÕES (NÃO SAI NA IMPRESSÃO) -->
+<div class="card p-3 mb-4 no-print">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <button onclick="window.print()" class="btn btn-odonto fw-semibold">
+                <i class="bi bi-printer-fill me-1"></i> Imprimir / Salvar PDF
+            </button>
+            <a href="https://assinador.iti.br" target="_blank" rel="noopener" class="btn btn-primary fw-semibold">
+                <i class="bi bi-patch-check-fill me-1"></i> Assinar PDF no GOV.BR
+            </a>
+            <a href="https://prescricaoeletronica.cfo.org.br/" target="_blank" rel="noopener" class="btn btn-outline-primary fw-semibold">
+                <i class="bi bi-shield-check me-1"></i> Prescrição CFO (ICP-Brasil)
+            </a>
+        </div>
+        <button onclick="window.close()" class="btn btn-outline-secondary btn-sm">Fechar</button>
+    </div>
+
+    @if (tipo == "receita")
+    {
+        <div class="alert alert-warning small mt-3 mb-0 py-2">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <strong>Aviso Sanitário (ANVISA / CFO):</strong> Salve este receituário em PDF e assine digitalmente.
+            Para <strong>antimicrobianos e controle especial (C1)</strong>, utilize certificado <strong>ICP-Brasil (Portal CFO)</strong>.
+            Medicações de <strong>Receituário Amarelo (Notificação A — Portaria 344/98)</strong> exigem numeração oficial da Vigilância Sanitária.
+        </div>
+    }
+</div>
+
+<!-- FOLHA DO DOCUMENTO -->
+<div class="card p-5 mx-auto bg-white" style="max-width: 820px;">
+    <div class="text-center border-bottom pb-3 mb-4">
+        <h4 class="fw-bold mb-1" style="color:#0b4f5c;">@(clinica?.NomeClinica ?? "OdontoCare Clínica Odontológica")</h4>
+        <div class="small text-muted">
+            CNPJ: @(clinica?.Cnpj ?? "—") · @(clinica?.Endereco ?? "") · Tel: @(clinica?.Telefone ?? "")
+        </div>
+    </div>
+
+    <h5 class="text-center fw-bold letter-spacing mb-4">@titulo</h5>
+
+    <div class="border rounded p-3 mb-4 small bg-light">
+        <div class="row g-2">
+            <div class="col-md-8"><strong>Paciente:</strong> @paciente?.Nome</div>
+            <div class="col-md-4"><strong>CPF:</strong> @paciente?.Cpf</div>
+            <div class="col-md-8"><strong>Profissional:</strong> @medico?.Nome (@medico?.Especialidade)</div>
+            <div class="col-md-4"><strong>CRO:</strong> @medico?.Cro</div>
+        </div>
+    </div>
+
+    <div class="my-4" style="min-height: 220px; font-size: 1.05rem;">
+        @if (rec != null)
+        {
+            var itensRec = rec.ObterItens();
+            var subtituloRec = rec.TipoReceita switch
+            {
+                "Antimicrobiano" => "RECEITUÁRIO DE ANTIMICROBIANO — 2 VIAS (RDC nº 471/2021 · Validade: 10 dias)",
+                "ControleEspecial" => "RECEITUÁRIO DE CONTROLE ESPECIAL — LISTA C1 — 2 VIAS (Portaria 344/98 · Validade: 30 dias)",
+                _ => "USO INTERNO / PRESCRIÇÃO ODONTOLÓGICA"
+            };
+            <p class="mb-3 small fw-bold text-uppercase" style="color:#0b4f5c;">@subtituloRec</p>
+
+            @for (int idx = 0; idx < itensRec.Count; idx++)
+            {
+                var it = itensRec[idx];
+                <div class="border-start border-4 border-info ps-3 py-2 mb-3">
+                    <div class="d-flex justify-content-between align-items-baseline gap-2">
+                        <span class="fw-bold fs-5">@(idx + 1). @it.MedicamentoDose</span>
+                        <span class="small fw-semibold text-nowrap">@it.Quantidade</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(it.PosologiaTempo))
+                    {
+                        <div class="mt-1"><strong>Posologia:</strong> @it.PosologiaTempo</div>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(rec.CidCodigo))
+            {
+                <p class="small text-muted mt-3"><strong>CID-10:</strong> @rec.CidCodigo</p>
+            }
+        }
+        else if (at != null)
+        {
+            <p style="line-height: 1.8;">@at.Motivo</p>
+            <p class="mt-3"><strong>Período de afastamento recomendado:</strong> @at.Dias dia(s) a partir de @dataEmissao.ToString("dd/MM/yyyy").</p>
+            @if (!string.IsNullOrWhiteSpace(at.CidCodigo))
+            {
+                <p class="small text-muted"><strong>CID-10 (com autorização do paciente):</strong> @at.CidCodigo</p>
+            }
+        }
+        else if (ex != null)
+        {
+            <p class="mb-2">Solicito a realização do seguinte exame complementar:</p>
+            <div class="border-start border-4 border-info ps-3 py-2 mb-3">
+                <div class="fw-bold fs-5">@ex.TipoExame</div>
+                @if (!string.IsNullOrWhiteSpace(ex.Localizacao))
+                {
+                    <div><strong>Região / Localização:</strong> @ex.Localizacao</div>
+                }
+                <div class="mt-1"><strong>Indicação Clínica:</strong> @ex.MotivoSolicitacao</div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(ex.CidCodigo))
+            {
+                <p class="small text-muted"><strong>CID-10:</strong> @ex.CidCodigo</p>
+            }
+        }
+    </div>
+
+    <div class="text-end small text-muted mb-5">
+        Emitido em @dataEmissao.ToString("dd/MM/yyyy 'às' HH:mm")
+    </div>
+
+    <div class="text-center pt-4 mt-4">
+        <div class="mx-auto border-top pt-2" style="max-width: 320px;">
+            <strong>@medico?.Nome</strong><br />
+            <span class="small text-muted">@medico?.Cro · @medico?.Especialidade</span>
+        </div>
+    </div>
+</div>

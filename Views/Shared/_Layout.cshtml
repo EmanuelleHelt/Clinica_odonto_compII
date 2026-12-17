@@ -1,35 +1,92 @@
-﻿<!DOCTYPE html>
+@using Microsoft.AspNetCore.Http
+@{
+    var papel = Context.Session.GetString("Papel");
+    var nome = Context.Session.GetString("UsuarioNome");
+}
+<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SCP - Consultório de Pediatria</title>
-    <link rel="stylesheet" href="~/Content/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/Content/Site.css" />
-    <script src="~/Scripts/modernizr-2.8.3.js"></script>
+    <title>@ViewData["Title"] - OdontoCare</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        body { background: #f2f6f9; font-family: 'Segoe UI', system-ui, sans-serif; }
+        .navbar-odonto { background: linear-gradient(90deg, #0b4f5c, #137a8b); }
+        .card { border: none; border-radius: 14px; box-shadow: 0 3px 14px rgba(11,79,92,.08); }
+        .btn-odonto { background: #0b4f5c; color: #fff; border: none; }
+        .btn-odonto:hover { background: #093d47; color: #fff; }
+        @@media print { .no-print { display: none !important; } body { background: #fff; } .card { box-shadow: none; } }
+    </style>
 </head>
 <body>
-    <div class="navbar navbar-inverse navbar-fixed-top">
-        <div class="container">
-            <ul class="navbar-right nav navbar-btn">
-                <li><a class="button" style="color:white" href="~/Login/Login">Voltar ao Login</a></li>
-            </ul>
-            <div class="navbar-header">
-                <img src="~/imagens/Logo.png" style="height: 70px; width: 250px; border-radius:12px;" alt="Logo" />
+    @if (!string.IsNullOrEmpty(papel))
+    {
+        <nav class="navbar navbar-expand-lg navbar-dark navbar-odonto mb-4 shadow-sm no-print">
+            <div class="container">
+                <a class="navbar-brand fw-bold" href="#"><i class="bi bi-heart-pulse-fill me-2"></i>OdontoCare</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navMenu">
+                    <ul class="navbar-nav me-auto">
+                        @if (papel == "paciente")
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Paciente" asp-action="Index"><i class="bi bi-house-heart me-1"></i>Meu Portal</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Paciente" asp-action="Agendar"><i class="bi bi-calendar-plus me-1"></i>Marcar Consulta</a></li>
+                        }
+                        else if (papel == "secretaria")
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Secretaria" asp-action="Index"><i class="bi bi-people me-1"></i>Pacientes</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Secretaria" asp-action="Consultas"><i class="bi bi-calendar-check me-1"></i>Consultas</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Caixa" asp-action="Index"><i class="bi bi-cash-stack me-1"></i>Caixa / Cobranças</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Secretaria" asp-action="Dentistas"><i class="bi bi-person-vcard me-1"></i>Dentistas</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Secretaria" asp-action="Salas"><i class="bi bi-stars me-1"></i>Limpeza de Salas</a></li>
+                        }
+                        else if (papel == "medico")
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Medico" asp-action="Index"><i class="bi bi-calendar2-day me-1"></i>Agenda & Atendimentos</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Medico" asp-action="Pacientes"><i class="bi bi-people me-1"></i>Pacientes</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Medico" asp-action="ClinicaConfig"><i class="bi bi-capsule me-1"></i>CID, Remédios & Modelos</a></li>
+                        }
+                        else if (papel == "admin")
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index"><i class="bi bi-graph-up me-1"></i>Dashboard & Gráfico</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Usuarios"><i class="bi bi-person-badge me-1"></i>Usuários & Equipe</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Convenios"><i class="bi bi-shield-plus me-1"></i>Convênios</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Auditoria"><i class="bi bi-shield-lock me-1"></i>Auditoria LGPD</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Consultorio"><i class="bi bi-building me-1"></i>Consultório</a></li>
+                        }
+                    </ul>
+                    <div class="d-flex align-items-center text-white gap-3">
+                        <span class="small"><i class="bi bi-person-circle me-1"></i>@nome</span>
+                        <a class="btn btn-outline-light btn-sm" asp-controller="Login" asp-action="Logout">Sair</a>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
+        </nav>
+    }
 
-    <div class="container body-content">
+    <div class="container pb-5">
+        @if (TempData["Sucesso"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show no-print">
+                <i class="bi bi-check-circle me-2"></i>@TempData["Sucesso"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        @if (TempData["Erro"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show no-print">
+                <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Erro"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
         @RenderBody()
-        <hr />
-        <footer>
-            <p>&copy; @DateTime.Now.Year - SCP</p>
-        </footer>
     </div>
 
-    <script src="~/Scripts/jquery-3.4.1.min.js"></script>
-    <script src="~/Scripts/bootstrap.min.js"></script>
-    @RenderSection("scripts", required: false)
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @RenderSection("Scripts", required: false)
 </body>
 </html>

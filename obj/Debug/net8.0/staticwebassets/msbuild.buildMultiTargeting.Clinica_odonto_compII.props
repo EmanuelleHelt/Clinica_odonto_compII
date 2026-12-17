@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\build\Clinica_odonto_compII.props" />
-</Project>

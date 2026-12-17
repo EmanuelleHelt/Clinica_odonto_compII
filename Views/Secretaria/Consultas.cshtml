@@ -1,0 +1,339 @@
+@model List<Consulta>
+@{
+    ViewData["Title"] = "Recepção — Consultas";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+    bool mostrarTodas = ViewBag.MostrarTodas ?? false;
+    var pacientes = ViewBag.Pacientes as List<Paciente> ?? new();
+    var medicos = ViewBag.Medicos as List<Medico> ?? new();
+    var salas = ViewBag.Salas as List<Sala> ?? new();
+    var hojeIso = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-calendar-check me-2"></i>Agenda de Consultas</h3>
+        <span class="text-muted small">Agendamento com detecção de horários livres (RNF008) e envio de lembretes (RNF017)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAgendar" onclick="carregarSlotsModal()">
+        <i class="bi bi-calendar-plus me-1"></i> Nova Consulta
+    </button>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-6">
+            <input type="text" name="pesquisa" value="@pesquisa" class="form-control" placeholder="Buscar por paciente, dentista ou procedimento..." />
+        </div>
+        <div class="col-md-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="chkTodas" name="mostrarTodas" value="true" checked="@mostrarTodas" onchange="this.form.submit()" />
+                <label class="form-check-label small" for="chkTodas">Incluir consultas passadas</label>
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-odonto flex-fill"><i class="bi bi-search me-1"></i>Filtrar</button>
+            @if (!string.IsNullOrEmpty(pesquisa))
+            {
+                <a asp-action="Consultas" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Data / Hora</th>
+                    <th>Paciente</th>
+                    <th>Dentista / Sala</th>
+                    <th>Procedimento</th>
+                    <th>Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Nenhuma consulta encontrada.</td></tr>
+                }
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold text-nowrap">
+                            @c.Data.ToString("dd/MM/yyyy")<br />
+                            <span class="text-muted">@c.Horario</span>
+                        </td>
+                        <td>
+                            <strong>@c.Paciente?.Nome</strong>
+                            <div class="text-muted">@c.Paciente?.Telefone</div>
+                        </td>
+                        <td>
+                            <div>@c.Medico?.Nome</div>
+                            <div class="text-muted">@(c.Sala?.Nome ?? "Sem sala")</div>
+                        </td>
+                        <td>
+                            @c.Procedimento
+                            @if (c.EhRetorno)
+                            {
+                                <span class="badge bg-secondary ms-1">Retorno</span>
+                            }
+                            <div class="text-muted" style="font-size:.75rem;">Origem: @c.OrigemAgendamento</div>
+                        </td>
+                        <td>
+                            @if (c.Finalizada)
+                            {
+                                <span class="badge bg-success">Finalizada</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Agendada</span>
+                            }
+                            @if (c.LembreteEnviado)
+                            {
+                                <div class="text-success mt-1" style="font-size:.75rem;"><i class="bi bi-bell-fill"></i> Lembrado</div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (!c.Finalizada)
+                            {
+                                <form asp-action="EnviarLembrete" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@c.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-info me-1" title="Enviar Lembrete ao Paciente (RNF017)">
+                                        <i class="bi bi-bell"></i>
+                                    </button>
+                                    @{
+                                    var digitos = new string((c.Paciente?.Telefone ?? "").Where(char.IsDigit).ToArray());
+                                    if (digitos.Length > 0 && digitos.Length <= 11 && !digitos.StartsWith("55"))
+                                        digitos = "55" + digitos;
+                                    var msgZap = Uri.EscapeDataString($"Olá, {c.Paciente?.Nome}! Lembrando da sua consulta na OdontoCare no dia {c.Data:dd/MM/yyyy} às {c.Horario} com {c.Medico?.Nome} ({c.Procedimento}). Qualquer imprevisto, avise a recepção!");
+                                }
+                                @if (digitos.Length >= 10)
+                                {
+                                    <a href="https://wa.me/@digitos?text=@msgZap" target="_blank" rel="noopener"
+                                       class="btn btn-sm btn-outline-success me-1" title="Enviar Lembrete no WhatsApp">
+                                        <i class="bi bi-whatsapp"></i>
+                                    </a>
+                                }
+                                </form>
+
+                                <button type="button" class="btn btn-sm btn-outline-primary me-1" title="Editar / Reagendar"
+                                        data-id="@c.Id"
+                                        data-medico="@c.MedicoId"
+                                        data-sala="@(c.SalaId ?? 0)"
+                                        data-data="@c.Data.ToString("yyyy-MM-dd")"
+                                        data-horario="@c.Horario"
+                                        data-proc="@c.Procedimento"
+                                        onclick="abrirEditarConsulta(this)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+
+                                <form asp-action="ExcluirConsulta" method="post" class="d-inline" onsubmit="return confirm('Excluir esta consulta e liberar o horário?');">
+                                    <input type="hidden" name="id" value="@c.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir Consulta (RNF011)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-muted"><i class="bi bi-lock-fill"></i> Travada</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL NOVA CONSULTA -->
+<div class="modal fade" id="modalAgendar" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form asp-action="AgendarConsulta" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" style="color:#0b4f5c;">Agendar Nova Consulta</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Paciente *</label>
+                        <select name="pacienteId" class="form-select" required>
+                            @foreach (var p in pacientes)
+                            {
+                                <option value="@p.Id">@p.Nome (@p.Cpf)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Dentista *</label>
+                        <select id="agMedicoId" name="medicoId" class="form-select" required onchange="carregarSlotsModal()">
+                            @foreach (var m in medicos)
+                            {
+                                <option value="@m.Id">@m.Nome — @m.Especialidade</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Data *</label>
+                        <input id="agData" type="date" name="data" class="form-control" min="@hojeIso" value="@hojeIso" required onchange="carregarSlotsModal()" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Sala</label>
+                        <select name="salaId" class="form-select">
+                            @foreach (var s in salas)
+                            {
+                                <option value="@s.Id">@s.Nome (@s.StatusLimpeza)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Procedimento *</label>
+                        <input name="procedimento" class="form-control" placeholder="ex: Restauração" required />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Horários Disponíveis (Verde = Livre · Cinza = Ocupado)</label>
+                        <input type="hidden" id="agHorario" name="horario" required />
+                        <div id="agGradeHorarios" class="d-flex flex-wrap gap-2"></div>
+                        <div id="agAviso" class="small text-muted mt-1"></div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ehRetorno" value="true" id="chkRetorno" />
+                            <label class="form-check-label small" for="chkRetorno">Marcar como consulta de Retorno</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button id="btnSalvarAg" type="submit" class="btn btn-odonto fw-semibold" disabled>Confirmar Agendamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDITAR CONSULTA -->
+<div class="modal fade" id="modalEditarConsulta" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="EditarConsulta" method="post">
+                <input type="hidden" id="edId" name="id" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" style="color:#0b4f5c;">Reagendar / Editar Consulta</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Dentista</label>
+                        <select id="edMedico" name="medicoId" class="form-select" required>
+                            @foreach (var m in medicos)
+                            {
+                                <option value="@m.Id">@m.Nome</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Data</label>
+                        <input id="edData" type="date" name="data" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Horário</label>
+                        <select id="edHorario" name="horario" class="form-select" required>
+                            @foreach (var h in Clinica_odonto_compII.Services.AgendaService.HorariosPadrao)
+                            {
+                                <option value="@h">@h</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Sala</label>
+                        <select id="edSala" name="salaId" class="form-select">
+                            @foreach (var s in salas)
+                            {
+                                <option value="@s.Id">@s.Nome</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Procedimento</label>
+                        <input id="edProc" name="procedimento" class="form-control" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const slotsPadrao = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+    async function carregarSlotsModal() {
+        const medicoId = document.getElementById('agMedicoId').value;
+        const data = document.getElementById('agData').value;
+        const grade = document.getElementById('agGradeHorarios');
+        const input = document.getElementById('agHorario');
+        const btn = document.getElementById('btnSalvarAg');
+        const aviso = document.getElementById('agAviso');
+
+        input.value = '';
+        btn.disabled = true;
+        grade.innerHTML = '<span class="text-muted small">Consultando agenda...</span>';
+
+        const res = await fetch(`/api/agenda/horarios?data=${encodeURIComponent(data)}&medicoId=${medicoId}`);
+        const json = await res.json();
+        const ocupados = json.ocupados || [];
+
+        grade.innerHTML = '';
+        let livres = 0;
+
+        slotsPadrao.forEach(h => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            if (ocupados.includes(h)) {
+                b.className = 'btn btn-sm btn-secondary opacity-50';
+                b.disabled = true;
+                b.textContent = `${h} (Ocupado)`;
+            } else {
+                livres++;
+                b.className = 'btn btn-sm btn-outline-success slot-sec';
+                b.textContent = h;
+                b.onclick = () => {
+                    document.querySelectorAll('.slot-sec').forEach(x => {
+                        x.classList.remove('btn-success', 'text-white');
+                        x.classList.add('btn-outline-success');
+                    });
+                    b.classList.remove('btn-outline-success');
+                    b.classList.add('btn-success', 'text-white');
+                    input.value = h;
+                    btn.disabled = false;
+                };
+            }
+            grade.appendChild(b);
+        });
+
+        aviso.textContent = livres > 0
+            ? `${livres} horário(s) disponível(is) neste dia.`
+            : 'Dia lotado para este dentista.';
+    }
+
+    function abrirEditarConsulta(btn) {
+        document.getElementById('edId').value = btn.dataset.id;
+        document.getElementById('edMedico').value = btn.dataset.medico;
+        document.getElementById('edSala').value = btn.dataset.sala;
+        document.getElementById('edData').value = btn.dataset.data;
+        document.getElementById('edHorario').value = btn.dataset.horario;
+        document.getElementById('edProc').value = btn.dataset.proc;
+        new bootstrap.Modal(document.getElementById('modalEditarConsulta')).show();
+    }
+</script>
+}

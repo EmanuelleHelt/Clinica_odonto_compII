@@ -1,0 +1,122 @@
+@{
+    ViewData["Title"] = "CID, Medicamentos & Modelos Base";
+    var medico = ViewBag.Medico as Medico;
+    var cids = ViewBag.Cids as List<Cid> ?? new();
+    var meds = ViewBag.Medicamentos as List<Medicamento> ?? new();
+    string pesquisaCid = ViewBag.PesquisaCid ?? "";
+}
+
+<h3 class="fw-bold mb-4" style="color:#0b4f5c;"><i class="bi bi-capsule me-2"></i>CID, Medicamentos & Modelos Base</h3>
+
+<div class="row g-4">
+    <!-- MODELOS BASE (RF001, RF002, RNF012) -->
+    <div class="col-12">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-file-text me-2"></i>Meus Modelos Base (RF001 / RF002 / RNF012)</h5>
+            <form asp-action="SalvarModelosBase" method="post" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Prontuário Base (carregado automaticamente nas novas consultas)</label>
+                    <textarea name="prontuarioBase" rows="5" class="form-control small">@medico?.ProntuarioBase</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Atestado Base (modelo padrão para emissão de atestados)</label>
+                    <textarea name="atestadoBase" rows="5" class="form-control small">@medico?.AtestadoBase</textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-odonto fw-semibold">
+                        <i class="bi bi-save me-1"></i> Salvar Modelos Base
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MEDICAMENTOS (RF011) -->
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-capsule-pill me-2"></i>Medicamentos (RF011)</h5>
+            <form asp-action="SalvarMedicamento" method="post" class="d-flex gap-2 mb-3">
+                <input type="hidden" id="medEditId" name="id" value="0" />
+                <input id="medEditNome" name="nomeDose" class="form-control form-control-sm" placeholder="ex: Paracetamol 750mg" required />
+                <button type="submit" class="btn btn-sm btn-odonto fw-semibold">Salvar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="limparMed()">Novo</button>
+            </form>
+
+            <ul class="list-group list-group-flush small">
+                @foreach (var m in meds)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span>@m.NomeDose</span>
+                        <span class="d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                                    onclick="editarMed(@m.Id, '@m.NomeDose.Replace("'", "\\'")')">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form asp-action="ExcluirMedicamento" method="post" onsubmit="return confirm('Excluir medicamento?');">
+                                <input type="hidden" name="id" value="@m.Id" />
+                                <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <!-- CID (RF003) -->
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-journal-code me-2"></i>Consulta e Gestão de CID-10 (RF003)</h5>
+
+            <form method="get" class="d-flex gap-2 mb-3">
+                <input name="pesquisaCid" value="@pesquisaCid" class="form-control form-control-sm" placeholder="Consultar CID por código ou descrição..." />
+                <button type="submit" class="btn btn-sm btn-outline-primary">Pesquisar</button>
+            </form>
+
+            <form asp-action="SalvarCid" method="post" class="row g-2 bg-light border rounded p-2 mb-3">
+                <div class="col-md-3"><input name="codigo" class="form-control form-control-sm" placeholder="Código (ex: K03)" required /></div>
+                <div class="col-md-3"><input name="grupo" class="form-control form-control-sm" placeholder="Grupo" /></div>
+                <div class="col-md-4"><input name="descricao" class="form-control form-control-sm" placeholder="Descrição *" required /></div>
+                <div class="col-md-2"><button type="submit" class="btn btn-sm btn-odonto w-100">Salvar</button></div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr><th>CID</th><th>Grupo</th><th>Descrição</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in cids)
+                        {
+                            <tr>
+                                <td><span class="badge bg-info text-dark">@c.Codigo</span></td>
+                                <td>@(c.Grupo ?? "—")</td>
+                                <td>@c.Descricao</td>
+                                <td class="text-end">
+                                    <form asp-action="ExcluirCid" method="post" onsubmit="return confirm('Remover CID @c.Codigo?');">
+                                        <input type="hidden" name="codigo" value="@c.Codigo" />
+                                        <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function editarMed(id, nome) {
+        document.getElementById('medEditId').value = id;
+        document.getElementById('medEditNome').value = nome;
+        document.getElementById('medEditNome').focus();
+    }
+    function limparMed() {
+        document.getElementById('medEditId').value = '0';
+        document.getElementById('medEditNome').value = '';
+    }
+</script>
+}

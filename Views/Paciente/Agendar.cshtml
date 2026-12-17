@@ -1,0 +1,115 @@
+@{
+    ViewData["Title"] = "Marcar Consulta";
+    var medicos = ViewBag.Medicos as List<Medico> ?? new();
+    var hojeIso = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-calendar-plus me-2"></i>Marcar Consulta Online</h4>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Voltar</a>
+            </div>
+
+            <form asp-action="Agendar" method="post">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Dentista / Especialidade</label>
+                    <select id="medicoId" name="medicoId" class="form-select" required onchange="carregarHorarios()">
+                        @foreach (var m in medicos)
+                        {
+                            <option value="@m.Id">@m.Nome — @m.Especialidade (@m.Cro)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Data</label>
+                        <input id="dataConsulta" type="date" name="data" class="form-control" min="@hojeIso" value="@hojeIso" required onchange="carregarHorarios()" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Procedimento</label>
+                        <select name="procedimento" class="form-select" required>
+                            <option value="Avaliação Odontológica">Avaliação Odontológica</option>
+                            <option value="Limpeza / Profilaxia">Limpeza / Profilaxia</option>
+                            <option value="Restauração">Restauração</option>
+                            <option value="Urgência / Dor de Dente">Urgência / Dor de Dente</option>
+                            <option value="Manutenção Ortodôntica">Manutenção Ortodôntica</option>
+                            <option value="Clareamento Dental">Clareamento Dental</option>
+                            <option value="Consulta de Retorno">Consulta de Retorno</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small">Horários Disponíveis (Verde = Livre · Cinza = Ocupado)</label>
+                    <input type="hidden" id="horarioSelecionado" name="horario" required />
+                    <div id="gradeHorarios" class="d-flex flex-wrap gap-2 mt-1"></div>
+                    <div id="avisoHorario" class="small text-muted mt-2"></div>
+                </div>
+
+                <button id="btnConfirmar" type="submit" class="btn btn-odonto w-100 fw-semibold" disabled>
+                    <i class="bi bi-check2-circle me-1"></i> Confirmar Agendamento
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const todosHorarios = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+    async function carregarHorarios() {
+        const medicoId = document.getElementById('medicoId').value;
+        const data = document.getElementById('dataConsulta').value;
+        const grade = document.getElementById('gradeHorarios');
+        const inputHorario = document.getElementById('horarioSelecionado');
+        const btnConfirmar = document.getElementById('btnConfirmar');
+        const aviso = document.getElementById('avisoHorario');
+
+        inputHorario.value = '';
+        btnConfirmar.disabled = true;
+        grade.innerHTML = '<span class="text-muted small">Carregando agenda...</span>';
+
+        const res = await fetch(`/api/agenda/horarios?data=${encodeURIComponent(data)}&medicoId=${medicoId}`);
+        const json = await res.json();
+        const ocupados = json.ocupados || [];
+
+        grade.innerHTML = '';
+        let livresCount = 0;
+
+        todosHorarios.forEach(h => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            if (ocupados.includes(h)) {
+                btn.className = 'btn btn-sm btn-secondary opacity-50';
+                btn.disabled = true;
+                btn.textContent = `${h} (Ocupado)`;
+            } else {
+                livresCount++;
+                btn.className = 'btn btn-sm btn-outline-success slot-btn';
+                btn.textContent = h;
+                btn.onclick = () => {
+                    document.querySelectorAll('.slot-btn').forEach(b => {
+                        b.classList.remove('btn-success', 'text-white');
+                        b.classList.add('btn-outline-success');
+                    });
+                    btn.classList.remove('btn-outline-success');
+                    btn.classList.add('btn-success', 'text-white');
+                    inputHorario.value = h;
+                    btnConfirmar.disabled = false;
+                };
+            }
+            grade.appendChild(btn);
+        });
+
+        aviso.textContent = livresCount > 0
+            ? `${livresCount} horário(s) livre(s) encontrado(s) para esta data.`
+            : 'Nenhum horário livre nesta data. Tente outro dia ou dentista.';
+    }
+
+    document.addEventListener('DOMContentLoaded', carregarHorarios);
+</script>
+}

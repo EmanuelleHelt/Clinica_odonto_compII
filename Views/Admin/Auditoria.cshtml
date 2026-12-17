@@ -1,0 +1,83 @@
+@model List<LogAuditoria>
+@{
+    ViewData["Title"] = "Administração — Auditoria LGPD";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+    string papelFiltro = ViewBag.PapelFiltro ?? "";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-shield-lock-fill me-2"></i>Log de Auditoria & Rastreabilidade (LGPD)</h3>
+        <span class="text-muted small">Registro cronológico imutável de ações financeiras, clínicas e administrativas (últimos 200 eventos)</span>
+    </div>
+    <a asp-action="ExportarAuditoriaCsv" class="btn btn-success btn-sm fw-semibold">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Exportar Log CSV
+    </a>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input name="pesquisa" value="@pesquisa" class="form-control form-control-sm" placeholder="Filtrar por usuário, ação ou detalhe..." />
+        </div>
+        <div class="col-md-4">
+            <select name="papelFiltro" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="" selected="@(papelFiltro == "")">Todos os perfis</option>
+                <option value="admin" selected="@(papelFiltro == "admin")">Administração</option>
+                <option value="medico" selected="@(papelFiltro == "medico")">Dentista</option>
+                <option value="secretaria" selected="@(papelFiltro == "secretaria")">Secretaria</option>
+                <option value="paciente" selected="@(papelFiltro == "paciente")">Paciente</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-odonto flex-fill">Filtrar</button>
+            @if (!string.IsNullOrEmpty(pesquisa) || !string.IsNullOrEmpty(papelFiltro))
+            {
+                <a asp-action="Auditoria" class="btn btn-sm btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Data / Hora</th>
+                    <th>Usuário</th>
+                    <th>Perfil</th>
+                    <th>Ação Registrada</th>
+                    <th>Detalhes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            Nenhum evento registrado ainda. Realize alterações em Preços, Triagem, Caixa ou Usuários para vê-los aparecer aqui em tempo real.
+                        </td>
+                    </tr>
+                }
+                @foreach (var log in Model)
+                {
+                    var badgePapel = log.Papel switch
+                    {
+                        "admin" => "bg-danger",
+                        "medico" => "bg-primary",
+                        "secretaria" => "bg-info text-dark",
+                        _ => "bg-secondary"
+                    };
+                    <tr>
+                        <td class="text-nowrap text-muted">@log.DataHora.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td><code>@log.UsuarioLogin</code></td>
+                        <td><span class="badge @badgePapel">@log.Papel.ToUpper()</span></td>
+                        <td><strong>@log.Acao</strong></td>
+                        <td class="text-muted">@(log.Detalhes ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

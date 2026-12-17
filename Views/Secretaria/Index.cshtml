@@ -1,0 +1,112 @@
+@model List<Paciente>
+@{
+    ViewData["Title"] = "Recepção — Pacientes";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+    bool mostrarInativos = ViewBag.MostrarInativos ?? false;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-people-fill me-2"></i>Recepção — Pacientes</h3>
+        <span class="text-muted small">RNF007: Fichas nunca são apagadas permanentemente do banco</span>
+    </div>
+    <a asp-action="PacienteForm" class="btn btn-odonto fw-semibold">
+        <i class="bi bi-person-plus-fill me-1"></i> Novo Paciente
+    </a>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-6">
+            <input type="text" name="pesquisa" value="@pesquisa" class="form-control" placeholder="Buscar por nome, CPF, RG ou telefone..." />
+        </div>
+        <div class="col-md-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="chkInativos" name="mostrarInativos" value="true" checked="@mostrarInativos" onchange="this.form.submit()" />
+                <label class="form-check-label small" for="chkInativos">Exibir inativos (arquivo legal)</label>
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-odonto flex-fill"><i class="bi bi-search me-1"></i>Buscar</button>
+            @if (!string.IsNullOrEmpty(pesquisa))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Paciente</th>
+                    <th>CPF / RG</th>
+                    <th>Contato</th>
+                    <th>Convênio</th>
+                    <th>Status / Portal</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Nenhum paciente encontrado.</td></tr>
+                }
+                @foreach (var p in Model)
+                {
+                    <tr class="@(!p.Ativo ? "table-secondary opacity-75" : "")">
+                        <td>
+                            <strong>@p.Nome</strong>
+                            @if (!p.Ativo)
+                            {
+                                <span class="badge bg-dark ms-1">Inativo</span>
+                            }
+                            <div class="text-muted">@p.Idade anos · @p.SexoBiologico</div>
+                        </td>
+                        <td class="text-nowrap">
+                            <div>CPF: @p.Cpf</div>
+                            <div class="text-muted">RG: @p.Rg</div>
+                        </td>
+                        <td>
+                            <div>@p.Telefone</div>
+                            <div class="text-muted">@(p.Email ?? "—")</div>
+                        </td>
+                        <td>@(p.Convenio?.NomeFantasia ?? "Particular")</td>
+                        <td>
+                            <span class="badge bg-info text-dark">@p.StatusAtendimento</span>
+                            @if (p.Usuario != null)
+                            {
+                                <div class="text-muted mt-1"><i class="bi bi-key"></i> <code>@p.Usuario.Login</code></div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="PacienteForm" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary me-1" title="Editar ficha">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                            @if (p.Ativo)
+                            {
+                                <form asp-action="InativarPaciente" method="post" class="d-inline" onsubmit="return confirm('Inativar este paciente? O histórico médico será preservado por lei.');">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Inativar (Soft Delete)">
+                                        <i class="bi bi-archive"></i>
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="ReativarPaciente" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Reativar">
+                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

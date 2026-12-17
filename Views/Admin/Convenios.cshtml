@@ -1,0 +1,134 @@
+@model List<Convenio>
+@{
+    ViewData["Title"] = "Administração — Convênios";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-shield-plus me-2"></i>Convênios e Planos Aceitos</h3>
+        <span class="text-muted small">Integrado automaticamente ao cadastro de pacientes e ao Assistente Virtual (RF007)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" onclick="abrirNovoConv()">
+        <i class="bi bi-plus-circle me-1"></i> Novo Convênio
+    </button>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Razão Social / Nome</th>
+                    <th>Nome Fantasia</th>
+                    <th>Registro ANS</th>
+                    <th>Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr class="@(!c.Ativo ? "table-secondary opacity-75" : "")">
+                        <td><strong>@c.Nome</strong></td>
+                        <td>@(c.NomeFantasia ?? c.Nome)</td>
+                        <td><code>@c.RegistroAns</code></td>
+                        <td>
+                            @if (c.Ativo)
+                            {
+                                <span class="badge bg-success">Aceito / Ativo</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-dark">Inativo</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                    data-id="@c.Id"
+                                    data-nome="@c.Nome"
+                                    data-fantasia="@(c.NomeFantasia ?? "")"
+                                    data-ans="@c.RegistroAns"
+                                    data-ativo="@c.Ativo.ToString().ToLower()"
+                                    onclick="abrirEditarConv(this)">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <form asp-action="AlternarConvenio" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@c.Id" />
+                                <button type="submit" class="btn btn-sm @(c.Ativo ? "btn-outline-warning" : "btn-outline-success") me-1" title="Ativar/Desativar">
+                                    <i class="bi @(c.Ativo ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                </button>
+                            </form>
+                            <form asp-action="ExcluirConvenio" method="post" class="d-inline" onsubmit="return confirm('Excluir este convênio?');">
+                                <input type="hidden" name="id" value="@c.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL CONVÊNIO -->
+<div class="modal fade" id="modalConvenio" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SalvarConvenio" method="post">
+                <input type="hidden" id="cId" name="id" value="0" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="cTitulo" style="color:#0b4f5c;">Novo Convênio</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Razão Social / Nome *</label>
+                        <input id="cNome" name="nome" class="form-control" placeholder="ex: SulAmérica Odonto S.A." required />
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label small fw-semibold">Nome Fantasia</label>
+                        <input id="cFantasia" name="nomeFantasia" class="form-control" placeholder="ex: SulAmérica Odonto" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Registro ANS *</label>
+                        <input id="cAns" name="registroAns" class="form-control" placeholder="000000" required />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="cAtivo" name="ativo" value="true" checked />
+                            <label class="form-check-label small" for="cAtivo">Convênio ativo e aceito pela clínica</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Convênio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function abrirNovoConv() {
+        document.getElementById('cTitulo').textContent = 'Novo Convênio';
+        document.getElementById('cId').value = '0';
+        document.getElementById('cNome').value = '';
+        document.getElementById('cFantasia').value = '';
+        document.getElementById('cAns').value = '';
+        document.getElementById('cAtivo').checked = true;
+        new bootstrap.Modal(document.getElementById('modalConvenio')).show();
+    }
+
+    function abrirEditarConv(b) {
+        document.getElementById('cTitulo').textContent = 'Editar Convênio';
+        document.getElementById('cId').value = b.dataset.id;
+        document.getElementById('cNome').value = b.dataset.nome;
+        document.getElementById('cFantasia').value = b.dataset.fantasia;
+        document.getElementById('cAns').value = b.dataset.ans;
+        document.getElementById('cAtivo').checked = b.dataset.ativo === 'true';
+        new bootstrap.Modal(document.getElementById('modalConvenio')).show();
+    }
+</script>
+}

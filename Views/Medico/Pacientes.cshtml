@@ -1,0 +1,190 @@
+@model List<Paciente>
+@{
+    ViewData["Title"] = "Pacientes — Dentista";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+    bool mostrarInativos = ViewBag.MostrarInativos ?? false;
+    var convenios = ViewBag.Convenios as List<Convenio> ?? new();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-people-fill me-2"></i>Pacientes (Ficha Médica)</h3>
+        <span class="text-muted small">Acesso restrito a Dentistas e Recepção (RNF020) · Soft Delete legal (RNF007)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" onclick="abrirNovoPacMed()">
+        <i class="bi bi-person-plus-fill me-1"></i> Novo Paciente
+    </button>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-6">
+            <input name="pesquisa" value="@pesquisa" class="form-control" placeholder="Buscar por nome, CPF ou telefone..." />
+        </div>
+        <div class="col-md-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="chkInatMed" name="mostrarInativos" value="true" checked="@mostrarInativos" onchange="this.form.submit()" />
+                <label class="form-check-label small" for="chkInatMed">Exibir inativos</label>
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-odonto flex-fill">Buscar</button>
+            @if (!string.IsNullOrEmpty(pesquisa))
+            {
+                <a asp-action="Pacientes" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Paciente</th>
+                    <th>CPF / RG</th>
+                    <th>Dados Clínicos</th>
+                    <th>Convênio</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr class="@(!p.Ativo ? "table-secondary opacity-75" : "")">
+                        <td>
+                            <strong>@p.Nome</strong>
+                            @if (!p.Ativo)
+                            {
+                                <span class="badge bg-dark ms-1">Inativo</span>
+                            }
+                            <div class="text-muted">@p.Idade anos · @p.SexoBiologico · @p.Telefone</div>
+                        </td>
+                        <td>
+                            <div>CPF: @p.Cpf</div>
+                            <div class="text-muted">RG: @p.Rg</div>
+                        </td>
+                        <td>
+                            Sangue: <strong>@(p.TipoSanguineo ?? "—")</strong> ·
+                            Peso: <strong>@(p.Peso ?? "—") kg</strong> ·
+                            Altura: <strong>@(p.Altura ?? "—") m</strong>
+                            @if (p.HistoricoPesos.Any())
+                            {
+                                <div class="text-muted" style="font-size:.75rem;">
+                                    Histórico peso: @string.Join(" → ", p.HistoricoPesos.Take(3).Reverse().Select(h => $"{h.Peso}kg"))
+                                </div>
+                            }
+                        </td>
+                        <td>@(p.Convenio?.NomeFantasia ?? "Particular")</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                    data-id="@p.Id" data-nome="@p.Nome" data-cpf="@p.Cpf" data-rg="@p.Rg"
+                                    data-tel="@p.Telefone" data-email="@(p.Email ?? "")"
+                                    data-nasc="@p.DataNascimento.ToString("yyyy-MM-dd")"
+                                    data-sexo="@p.SexoBiologico" data-nac="@p.Nacionalidade"
+                                    data-sangue="@(p.TipoSanguineo ?? "")" data-peso="@(p.Peso ?? "")"
+                                    data-altura="@(p.Altura ?? "")" data-conv="@(p.ConvenioId?.ToString() ?? "")"
+                                    onclick="abrirEditarPacMed(this)">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            @if (p.Ativo)
+                            {
+                                <form asp-action="InativarPaciente" method="post" class="d-inline" onsubmit="return confirm('Inativar paciente (RNF007)?');">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-archive"></i></button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="ReativarPaciente" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <button class="btn btn-sm btn-outline-success"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL PACIENTE -->
+<div class="modal fade" id="modalPacMed" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form asp-action="SalvarPaciente" method="post">
+                <input type="hidden" id="pmId" name="id" value="0" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="pmTitulo" style="color:#0b4f5c;">Paciente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-8"><label class="form-label small fw-semibold">Nome *</label><input id="pmNome" name="nome" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Nascimento *</label><input id="pmNasc" type="date" name="dataNascimento" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">CPF *</label><input id="pmCpf" name="cpf" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">RG *</label><input id="pmRg" name="rg" class="form-control" required /></div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Sexo *</label>
+                        <select id="pmSexo" name="sexoBiologico" class="form-select">
+                            <option value="Feminino">Feminino</option>
+                            <option value="Masculino">Masculino</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Telefone *</label><input id="pmTel" name="telefone" class="form-control" required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">E-mail</label><input id="pmEmail" type="email" name="email" class="form-control" /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Nacionalidade *</label><input id="pmNac" name="nacionalidade" value="Brasileira" class="form-control" required /></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">Sangue</label><input id="pmSangue" name="tipoSanguineo" class="form-control" placeholder="O+" /></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">Peso (kg)</label><input id="pmPeso" name="peso" class="form-control" /></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">Altura (m)</label><input id="pmAltura" name="altura" class="form-control" /></div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Convênio</label>
+                        <select id="pmConv" name="convenioId" class="form-select">
+                            <option value="">Particular</option>
+                            @foreach (var c in convenios)
+                            {
+                                <option value="@c.Id">@(c.NomeFantasia ?? c.Nome)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function abrirNovoPacMed() {
+        document.getElementById('pmTitulo').textContent = 'Novo Paciente';
+        document.getElementById('pmId').value = '0';
+        ['pmNome','pmCpf','pmRg','pmTel','pmEmail','pmSangue','pmPeso','pmAltura','pmConv'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('pmNasc').value = '2000-01-01';
+        document.getElementById('pmNac').value = 'Brasileira';
+        new bootstrap.Modal(document.getElementById('modalPacMed')).show();
+    }
+
+    function abrirEditarPacMed(b) {
+        document.getElementById('pmTitulo').textContent = 'Editar Ficha do Paciente';
+        document.getElementById('pmId').value = b.dataset.id;
+        document.getElementById('pmNome').value = b.dataset.nome;
+        document.getElementById('pmCpf').value = b.dataset.cpf;
+        document.getElementById('pmRg').value = b.dataset.rg;
+        document.getElementById('pmTel').value = b.dataset.tel;
+        document.getElementById('pmEmail').value = b.dataset.email;
+        document.getElementById('pmNasc').value = b.dataset.nasc;
+        document.getElementById('pmSexo').value = b.dataset.sexo;
+        document.getElementById('pmNac').value = b.dataset.nac;
+        document.getElementById('pmSangue').value = b.dataset.sangue;
+        document.getElementById('pmPeso').value = b.dataset.peso;
+        document.getElementById('pmAltura').value = b.dataset.altura;
+        document.getElementById('pmConv').value = b.dataset.conv;
+        new bootstrap.Modal(document.getElementById('modalPacMed')).show();
+    }
+</script>
+}

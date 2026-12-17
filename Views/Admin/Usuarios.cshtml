@@ -1,0 +1,260 @@
+@model List<Usuario>
+@{
+    ViewData["Title"] = "Administração — Usuários & Equipe";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+    string papelFiltro = ViewBag.PapelFiltro ?? "";
+    int logadoId = ViewBag.UsuarioLogadoId ?? 0;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-person-badge me-2"></i>Usuários & Equipe</h3>
+        <span class="text-muted small">Controle de acessos por nível (RF005, RNF002, RNF003, RNF004, RNF014)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" onclick="abrirNovoUsuario()">
+        <i class="bi bi-person-plus-fill me-1"></i> Novo Usuário
+    </button>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input name="pesquisa" value="@pesquisa" class="form-control" placeholder="Buscar por login, e-mail, nome ou CRO..." />
+        </div>
+        <div class="col-md-4">
+            <select name="papelFiltro" class="form-select" onchange="this.form.submit()">
+                <option value="" selected="@(papelFiltro == "")">Todos os níveis</option>
+                <option value="admin" selected="@(papelFiltro == "admin")">Nível 03 — Administração</option>
+                <option value="medico" selected="@(papelFiltro == "medico")">Nível 02 — Dentista</option>
+                <option value="secretaria" selected="@(papelFiltro == "secretaria")">Nível 01 — Recepcionista</option>
+                <option value="paciente" selected="@(papelFiltro == "paciente")">Portal — Paciente</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-odonto flex-fill">Filtrar</button>
+            @if (!string.IsNullOrEmpty(pesquisa) || !string.IsNullOrEmpty(papelFiltro))
+            {
+                <a asp-action="Usuarios" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Login / E-mail</th>
+                    <th>Nível de Acesso</th>
+                    <th>Vínculo / Dados Profissionais</th>
+                    <th>Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    var badgePapel = u.Papel switch
+                    {
+                        "admin" => "bg-danger",
+                        "medico" => "bg-primary",
+                        "secretaria" => "bg-info text-dark",
+                        _ => "bg-secondary"
+                    };
+                    var nomeVinculo = u.Medico?.Nome ?? u.Recepcionista?.Nome ?? u.Paciente?.Nome ?? "Administrador";
+                    var cpfVinculo = u.Medico?.Cpf ?? u.Recepcionista?.Cpf ?? "";
+
+                    <tr class="@(!u.Ativo ? "table-secondary opacity-75" : "")">
+                        <td>
+                            <strong><code>@u.Login</code></strong>
+                            <div class="text-muted">@(u.Email ?? "—")</div>
+                        </td>
+                        <td><span class="badge @badgePapel">@u.Papel.ToUpper()</span></td>
+                        <td>
+                            <strong>@nomeVinculo</strong>
+                            @if (u.Medico != null)
+                            {
+                                <div class="text-muted">@u.Medico.Cro · @u.Medico.Especialidade · CPF: @u.Medico.Cpf</div>
+                            }
+                            else if (u.Recepcionista != null)
+                            {
+                                <div class="text-muted">CPF: @u.Recepcionista.Cpf</div>
+                            }
+                            else if (u.Paciente != null)
+                            {
+                                <div class="text-muted">Acesso ao Portal do Paciente (ficha protegida — RNF020)</div>
+                            }
+                        </td>
+                        <td>
+                            @if (u.Ativo)
+                            {
+                                <span class="badge bg-success">Ativo</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-dark">Inativo</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1" title="Editar"
+                                    data-id="@u.Id"
+                                    data-login="@u.Login"
+                                    data-email="@(u.Email ?? "")"
+                                    data-papel="@u.Papel"
+                                    data-nome="@nomeVinculo"
+                                    data-cpf="@cpfVinculo"
+                                    data-cro="@(u.Medico?.Cro ?? "")"
+                                    data-esp="@(u.Medico?.Especialidade ?? "")"
+                                    onclick="abrirEditarUsuario(this)">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+
+                            @if (u.Id != logadoId)
+                            {
+                                <form asp-action="AlternarStatusUsuario" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@u.Id" />
+                                    <button type="submit" class="btn btn-sm @(u.Ativo ? "btn-outline-warning" : "btn-outline-success") me-1"
+                                            title="@(u.Ativo ? "Desativar acesso" : "Reativar acesso")">
+                                        <i class="bi @(u.Ativo ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                    </button>
+                                </form>
+
+                                <form asp-action="ExcluirUsuario" method="post" class="d-inline" onsubmit="return confirm('Excluir o usuário @u.Login?');">
+                                    <input type="hidden" name="id" value="@u.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL USUÁRIO -->
+<div class="modal fade" id="modalUsuario" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SalvarUsuario" method="post">
+                <input type="hidden" id="uId" name="id" value="0" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="uTitulo" style="color:#0b4f5c;">Novo Usuário</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Login *</label>
+                        <input id="uLogin" name="login" class="form-control" placeholder="ex: dra.julia" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">E-mail</label>
+                        <input id="uEmail" type="email" name="email" class="form-control" placeholder="usuario@clinica.com" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Senha <span id="uSenhaHint" class="text-muted">(obrigatória)</span></label>
+                        <input id="uSenha" type="text" name="senha" class="form-control" placeholder="••••••" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Nível de Acesso *</label>
+                        <select id="uPapel" name="papel" class="form-select" onchange="atualizarCamposPapel()">
+                            <option value="secretaria">Nível 01 — Recepcionista</option>
+                            <option value="medico">Nível 02 — Dentista</option>
+                            <option value="admin">Nível 03 — Administração</option>
+                        </select>
+                        <input type="hidden" id="uPapelHidden" />
+                    </div>
+
+                    <!-- CAMPOS PROFISSIONAIS (RECEPCIONISTA / DENTISTA) -->
+                    <div id="blocoNomeCpf" class="col-12 row g-2 m-0 p-0">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Nome Completo *</label>
+                            <input id="uNome" name="nomeCompleto" class="form-control" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">CPF *</label>
+                            <input id="uCpf" name="cpf" class="form-control" placeholder="000.000.000-00" />
+                        </div>
+                    </div>
+
+                    <div id="blocoDentista" class="col-12 row g-2 m-0 p-0 d-none">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">CRO *</label>
+                            <input id="uCro" name="cro" class="form-control" placeholder="CRO-RJ 00000" />
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Especialidade *</label>
+                            <input id="uEsp" name="especialidade" class="form-control" placeholder="ex: Implantodontia" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Usuário</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function atualizarCamposPapel() {
+        const papel = document.getElementById('uPapel').value;
+        const blocoNomeCpf = document.getElementById('blocoNomeCpf');
+        const blocoDentista = document.getElementById('blocoDentista');
+
+        if (papel === 'medico') {
+            blocoNomeCpf.classList.remove('d-none');
+            blocoDentista.classList.remove('d-none');
+        } else if (papel === 'secretaria') {
+            blocoNomeCpf.classList.remove('d-none');
+            blocoDentista.classList.add('d-none');
+        } else {
+            blocoNomeCpf.classList.add('d-none');
+            blocoDentista.classList.add('d-none');
+        }
+    }
+
+    function abrirNovoUsuario() {
+        document.getElementById('uTitulo').textContent = 'Novo Usuário';
+        document.getElementById('uId').value = '0';
+        ['uLogin', 'uEmail', 'uSenha', 'uNome', 'uCpf', 'uCro', 'uEsp'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('uSenhaHint').textContent = '*';
+        const sel = document.getElementById('uPapel');
+        sel.disabled = false;
+        sel.value = 'secretaria';
+        atualizarCamposPapel();
+        new bootstrap.Modal(document.getElementById('modalUsuario')).show();
+    }
+
+    function abrirEditarUsuario(b) {
+        document.getElementById('uTitulo').textContent = `Editar Usuário — ${b.dataset.login}`;
+        document.getElementById('uId').value = b.dataset.id;
+        document.getElementById('uLogin').value = b.dataset.login;
+        document.getElementById('uEmail').value = b.dataset.email;
+        document.getElementById('uSenha').value = '';
+        document.getElementById('uSenhaHint').textContent = '(deixe vazio para manter)';
+        document.getElementById('uNome').value = b.dataset.nome;
+        document.getElementById('uCpf').value = b.dataset.cpf;
+        document.getElementById('uCro').value = b.dataset.cro;
+        document.getElementById('uEsp').value = b.dataset.esp;
+
+        const sel = document.getElementById('uPapel');
+        if (b.dataset.papel === 'paciente') {
+            sel.value = 'admin';
+            document.getElementById('blocoNomeCpf').classList.add('d-none');
+            document.getElementById('blocoDentista').classList.add('d-none');
+        } else {
+            sel.value = b.dataset.papel;
+            atualizarCamposPapel();
+        }
+        sel.disabled = true;
+
+        new bootstrap.Modal(document.getElementById('modalUsuario')).show();
+    }
+</script>
+}

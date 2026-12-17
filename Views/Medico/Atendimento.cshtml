@@ -1,0 +1,1161 @@
+@model Consulta
+@using System.Globalization
+@using System.Text.Json
+@inject Clinica_odonto_compII.Data.AppDbContext Db
+@{
+    ViewData["Title"] = $"Atendimento — {Model.Paciente?.Nome}";
+    var medicamentos = ViewBag.Medicamentos as List<Medicamento> ?? new();
+    var cids = ViewBag.Cids as List<Cid> ?? new();
+    var historico = ViewBag.HistoricoConsultas as List<Consulta> ?? new();
+    var hojeIso = DateTime.Today.ToString("yyyy-MM-dd");
+    var retornoSugestaoIso = DateTime.Today.AddDays(7).ToString("yyyy-MM-dd");
+
+    var clinica = Db.Consultorios.FirstOrDefault();
+    var tetoDesconto = clinica?.TetoDescontoPercentual ?? 15m;
+    var procedimentosAtivos = Db.ProcedimentosTabela
+        .Where(p => p.Ativo)
+        .OrderBy(p => p.Categoria)
+        .ThenBy(p => p.Nome)
+        .ToList();
+
+    var itensOrcamento = Db.ItensOrcamento
+        .Where(i => i.ConsultaId == Model.Id)
+        .OrderBy(i => i.Id)
+        .ToList();
+
+    var subtotalOrc = itensOrcamento.Sum(i => i.Valor);
+    var descPerc = Model.DescontoPercentual;
+    var valorDesconto = Math.Round(subtotalOrc * (descPerc / 100m), 2);
+    var totalFinalOrc = Math.Max(0, subtotalOrc - valorDesconto);
+    var pagoLiquido = Math.Round(itensOrcamento.Where(i => i.Status == "Pago").Sum(i => i.Valor) * (1m - (descPerc / 100m)), 2);
+
+    // Anamnese
+    var alertasLista = (Model.Paciente?.AnamneseAlertas ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => x.Trim())
+        .ToList();
+    bool temAlertaAnamnese = alertasLista.Any() || !string.IsNullOrWhiteSpace(Model.Paciente?.AlergiasObs);
+
+    // Alertas automaticos de sinais vitais & ASA
+    var alertasCriticos = new System.Collections.Generic.List<string>();
+    var alertasAtencao = new System.Collections.Generic.List<string>();
+
+    if (!string.IsNullOrWhiteSpace(Model.PressaoArterial))
+    {
+        var partes = Model.PressaoArterial.Split(new[] { '/', 'x', 'X' }, StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 2 && int.TryParse(partes[0].Trim(), out int sis) && int.TryParse(partes[1].Trim(), out int dia))
+        {
+            if (sis >= 160 || dia >= 100)
+                alertasCriticos.Add($"PA elevada ({sis}/{dia} mmHg): risco hipertensivo — avaliar adiamento de procedimento eletivo.");
+            else if (sis >= 140 || dia >= 90)
+                alertasAtencao.Add($"PA limítrofe ({sis}/{dia} mmHg): monitorar e limitar vasoconstritor.");
+        }
+    }
+    if (Model.FrequenciaCardiaca.HasValue && (Model.FrequenciaCardiaca < 50 || Model.FrequenciaCardiaca > 110))
+        alertasAtencao.Add($"FC fora da faixa habitual ({Model.FrequenciaCardiaca} bpm).");
+    if (Model.SaturacaoO2.HasValue && Model.SaturacaoO2 < 94)
+        alertasCriticos.Add($"Dessaturação (SpO₂ {Model.SaturacaoO2}%): avaliar vias aéreas e oxigenoterapia.");
+    if (Model.Glicemia.HasValue)
+    {
+        if (Model.Glicemia < 70)
+            alertasCriticos.Add($"HIPOGLICEMIA ({Model.Glicemia} mg/dL): interromper atendimento e ofertar carboidrato oral se consciente!");
+        else if (Model.Glicemia > 200)
+            alertasAtencao.Add($"Hiperglicemia ({Model.Glicemia} mg/dL): atenção a risco infeccioso e descompensação.");
+    }
+    if (Model.ClassificacaoAsa == "ASA IV")
+        alertasCriticos.Add("Paciente ASA IV: contraindicação para tratamento eletivo em consultório.");
+    else if (Model.ClassificacaoAsa == "ASA III")
+        alertasAtencao.Add("Paciente ASA III: protocolo modificado e monitoramento contínuo.");
+
+    var opcoesAnamnese = new[]
+    {
+        "Alergia a Anestésico", "Alergia a Penicilina / Antibiótico", "Alergia a Látex",
+        "Hipertensão", "Diabetes", "Uso de Anticoagulante", "Gestante", "Cardiopatia"
+    };
+
+    var q1 = new[] { 18, 17, 16, 15, 14, 13, 12, 11 };
+    var q2 = new[] { 21, 22, 23, 24, 25, 26, 27, 28 };
+    var q4 = new[] { 48, 47, 46, 45, 44, 43, 42, 41 };
+    var q3 = new[] { 31, 32, 33, 34, 35, 36, 37, 38 };
+
+    int totalDocs = Model.Receituarios.Count + Model.Atestados.Count + Model.PedidosExame.Count;
+}
+
+<style>
+    .dente-btn {
+        width: 44px; height: 52px; border-radius: 8px; border: 2px solid #cbd5e1;
+        background: #fff; font-weight: 700; font-size: .8rem; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        transition: transform .1s, box-shadow .1s;
+    }
+    .dente-btn:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0,0,0,.12); }
+    .dente-btn .dente-tag { font-size: .62rem; font-weight: 600; opacity: .9; }
+    .dente-higido { background: #fff; border-color: #cbd5e1; color: #334155; }
+    .dente-carie { background: #dc3545; border-color: #a71d2a; color: #fff; }
+    .dente-restaurado { background: #0d6efd; border-color: #0a58ca; color: #fff; }
+    .dente-canal { background: #fd7e14; border-color: #ca6510; color: #fff; }
+    .dente-extracao { background: #6f42c1; border-color: #59359a; color: #fff; }
+    .dente-ausente { background: #212529; border-color: #000; color: #adb5bd; text-decoration: line-through; }
+    .paleta-ativa { outline: 3px solid #0b4f5c; outline-offset: 2px; }
+    .nav-workspace .nav-link { color: #475569; font-weight: 600; border: none; border-bottom: 3px solid transparent; padding: .75rem 1.1rem; }
+    .nav-workspace .nav-link:hover { color: #0b4f5c; }
+    .nav-workspace .nav-link.active { color: #0b4f5c; background: transparent; border-bottom-color: #0b4f5c; }
+</style>
+
+<!-- CABEÇALHO COMPACTO DO ATENDIMENTO -->
+<div class="card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h4 class="fw-bold mb-0" style="color:#0b4f5c;">@Model.Paciente?.Nome</h4>
+                @if (!string.IsNullOrWhiteSpace(Model.ClassificacaoAsa))
+                {
+                    <span class="badge bg-secondary">@Model.ClassificacaoAsa</span>
+                }
+                @if (Model.Finalizada)
+                {
+                    <span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>Finalizada</span>
+                }
+                else
+                {
+                    <span class="badge bg-warning text-dark">Em Atendimento</span>
+                }
+            </div>
+            <div class="text-muted small mt-1">
+                @Model.Data.ToString("dd/MM/yyyy") às @Model.Horario · <strong>@Model.Procedimento</strong> · @(Model.Sala?.Nome ?? "Sem sala")
+                · @Model.Paciente?.Idade anos · @(Model.Paciente?.Convenio?.NomeFantasia ?? "Particular")
+                @if (!string.IsNullOrWhiteSpace(Model.PressaoArterial))
+                {
+                    <span> · <strong>PA:</strong> @Model.PressaoArterial</span>
+                }
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-danger btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAnamnese">
+                <i class="bi bi-heart-pulse me-1"></i> Anamnese
+            </button>
+            <button type="button" id="btnResumoIa" class="btn btn-outline-info btn-sm fw-semibold" onclick="gerarResumoIa()">
+                <i class="bi bi-stars me-1"></i> Briefing IA
+            </button>
+            <button type="button" class="btn btn-danger btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalEmergencia">
+                <i class="bi bi-telephone-outbound-fill me-1"></i> SAMU 192
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Voltar</a>
+        </div>
+    </div>
+</div>
+
+<!-- FAIXA FIXA DE SEGURANÇA (ANAMNESE + SINAIS CRÍTICOS) -->
+@if (temAlertaAnamnese || alertasCriticos.Any())
+{
+    <div class="alert alert-danger border-start border-4 border-danger py-2 px-3 mb-3 small">
+        @if (temAlertaAnamnese)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-1">
+                <strong class="me-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>ANAMNESE:</strong>
+                @foreach (var a in alertasLista)
+                {
+                    <span class="badge bg-danger">@a</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Paciente?.AlergiasObs))
+                {
+                    <span class="ms-1">(@Model.Paciente.AlergiasObs)</span>
+                }
+            </div>
+        }
+        @foreach (var crit in alertasCriticos)
+        {
+            <div class="fw-semibold mt-1"><i class="bi bi-activity me-1"></i>@crit</div>
+        }
+    </div>
+}
+
+<!-- BRIEFING IA (EXIBIDO SOB DEMANDA) -->
+<div id="boxResumoIa" class="alert alert-info border-start border-4 border-info py-2 px-3 mb-3 d-none">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small"><i class="bi bi-stars me-1"></i> Briefing Clínico <span id="badgeModoIa" class="badge bg-info text-dark ms-1"></span></strong>
+        <button type="button" class="btn-close btn-sm" onclick="document.getElementById('boxResumoIa').classList.add('d-none')"></button>
+    </div>
+    <div id="conteudoResumoIa" class="small" style="white-space:pre-line;"></div>
+</div>
+
+<!-- ÁREA PRINCIPAL EM 5 ABAS LIMPAS -->
+<div class="card overflow-hidden">
+    <div class="bg-white border-bottom px-2">
+        <ul class="nav nav-tabs nav-workspace border-0 flex-nowrap overflow-auto" id="abasAtendimento" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active text-nowrap" id="btn-tab-prontuario" data-bs-toggle="tab" data-bs-target="#pane-prontuario" data-aba="prontuario" type="button">
+                    <i class="bi bi-journal-medical me-1"></i> Prontuário & Triagem
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link text-nowrap" id="btn-tab-odontograma" data-bs-toggle="tab" data-bs-target="#pane-odontograma" data-aba="odontograma" type="button">
+                    <i class="bi bi-grid-3x2-gap me-1"></i> Odontograma (FDI)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link text-nowrap" id="btn-tab-documentos" data-bs-toggle="tab" data-bs-target="#pane-documentos" data-aba="documentos" type="button">
+                    <i class="bi bi-file-earmark-medical me-1"></i> Documentos <span class="badge bg-secondary ms-1">@totalDocs</span>
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link text-nowrap" id="btn-tab-orcamento" data-bs-toggle="tab" data-bs-target="#pane-orcamento" data-aba="orcamento" type="button">
+                    <i class="bi bi-cash-coin me-1"></i> Orçamento <span class="badge bg-success ms-1">R$ @totalFinalOrc.ToString("N0")</span>
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link text-nowrap" id="btn-tab-retorno" data-bs-toggle="tab" data-bs-target="#pane-retorno" data-aba="retorno" type="button">
+                    <i class="bi bi-arrow-repeat me-1"></i> Retorno
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="tab-content p-4 bg-white">
+        <!-- ==================== ABA 1: PRONTUÁRIO & TRIAGEM ==================== -->
+        <div class="tab-pane fade show active" id="pane-prontuario">
+            <div class="row g-4">
+                <!-- Prontuário -->
+                <div class="col-lg-7">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0" style="color:#0b4f5c;">Evolução & Prontuário Clínico</h6>
+                        @if (!Model.Finalizada && !string.IsNullOrWhiteSpace(Model.Medico?.ProntuarioBase))
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-info" onclick="carregarProntuarioBase()">
+                                <i class="bi bi-magic me-1"></i> Prontuário Base
+                            </button>
+                        }
+                    </div>
+                    <textarea id="prontuarioBaseOculto" class="d-none">@Model.Medico?.ProntuarioBase</textarea>
+
+                    <form asp-action="SalvarProntuario" method="post">
+                        <input type="hidden" name="consultaId" value="@Model.Id" />
+                        <textarea id="txtProntuario" name="prontuario" rows="10" class="form-control mb-3"
+                                  placeholder="Descreva queixa principal, exame clínico e procedimento realizado..."
+                                  disabled="@Model.Finalizada">@Model.Prontuario</textarea>
+
+                        @if (!Model.Finalizada)
+                        {
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-outline-primary fw-semibold">
+                                    <i class="bi bi-save me-1"></i> Salvar Prontuário
+                                </button>
+                                <button type="button" class="btn btn-success fw-semibold ms-auto" onclick="finalizarConsultaSubmit()">
+                                    <i class="bi bi-check2-circle me-1"></i> Finalizar Consulta & Travar Docs
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-secondary small py-2 mb-0">
+                                <i class="bi bi-shield-lock me-1"></i> <strong>RNF022:</strong> Consulta finalizada — prontuário e documentos estão bloqueados contra alterações.
+                            </div>
+                        }
+                    </form>
+
+                    <form id="formFinalizar" asp-action="FinalizarConsulta" method="post" class="d-none">
+                        <input type="hidden" name="consultaId" value="@Model.Id" />
+                        <input type="hidden" id="prontuarioFinal" name="prontuario" />
+                    </form>
+                </div>
+
+                <!-- Sinais Vitais + Histórico -->
+                <div class="col-lg-5">
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <h6 class="fw-bold mb-2" style="color:#0b4f5c;"><i class="bi bi-activity me-1"></i>Sinais Vitais & Classificação ASA</h6>
+
+                        @foreach (var msg in alertasAtencao)
+                        {
+                            <div class="alert alert-warning py-1 px-2 small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>@msg</div>
+                        }
+
+                        <form asp-controller="ClinicaExtras" asp-action="SalvarSinaisVitais" method="post" class="row g-2 small">
+                            <input type="hidden" name="consultaId" value="@Model.Id" />
+                            <div class="col-6">
+                                <label class="form-label fw-semibold mb-1">PA (mmHg)</label>
+                                <input name="pressaoArterial" value="@Model.PressaoArterial" class="form-control form-control-sm" placeholder="120/80" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold mb-1">FC (bpm)</label>
+                                <input type="number" name="frequenciaCardiaca" value="@Model.FrequenciaCardiaca" class="form-control form-control-sm" placeholder="60-100" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold mb-1">SpO₂ (%)</label>
+                                <input type="number" name="saturacaoO2" value="@Model.SaturacaoO2" class="form-control form-control-sm" placeholder="95-100" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold mb-1">Glicemia (mg/dL)</label>
+                                <input type="number" name="glicemia" value="@Model.Glicemia" class="form-control form-control-sm" placeholder="95" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold mb-1">Risco Cirúrgico (ASA)</label>
+                                <select name="classificacaoAsa" class="form-select form-select-sm">
+                                    <option value="">Não classificado</option>
+                                    <option value="ASA I" selected="@(Model.ClassificacaoAsa == "ASA I")">ASA I — Saudável</option>
+                                    <option value="ASA II" selected="@(Model.ClassificacaoAsa == "ASA II")">ASA II — Doença sistêmica leve/controlada</option>
+                                    <option value="ASA III" selected="@(Model.ClassificacaoAsa == "ASA III")">ASA III — Doença grave com limitação</option>
+                                    <option value="ASA IV" selected="@(Model.ClassificacaoAsa == "ASA IV")">ASA IV — Ameaça constante à vida</option>
+                                </select>
+                            </div>
+                            <div class="col-12 mt-2">
+                                <button type="submit" class="btn btn-sm btn-odonto w-100 fw-semibold">Salvar Triagem</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="border rounded-3 p-3">
+                        <h6 class="fw-bold mb-2" style="color:#0b4f5c;"><i class="bi bi-clock-history me-1"></i>Consultas Anteriores</h6>
+                        @if (!historico.Any())
+                        {
+                            <p class="small text-muted mb-0">Primeira consulta registrada para este paciente.</p>
+                        }
+                        else
+                        {
+                            <div class="small" style="max-height: 220px; overflow-y: auto;">
+                                @foreach (var h in historico)
+                                {
+                                    <div class="border-bottom pb-2 mb-2">
+                                        <div class="d-flex justify-content-between">
+                                            <strong>@h.Data.ToString("dd/MM/yyyy") · @h.Procedimento</strong>
+                                            <span class="text-muted">@h.Medico?.Nome</span>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(h.Prontuario))
+                                        {
+                                            <div class="text-muted mt-1" style="white-space:pre-line;">@h.Prontuario</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ABA 2: ODONTOGRAMA ==================== -->
+        <div class="tab-pane fade" id="pane-odontograma">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h6 class="fw-bold mb-0" style="color:#0b4f5c;">Arcada Interativa (Numeração FDI 11–48)</h6>
+                    <span class="text-muted small">Selecione a condição e clique nos dentes para atualizar o mapeamento</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="statusOdonto" class="small fw-semibold"></span>
+                    <button type="button" class="btn btn-sm btn-odonto fw-semibold" onclick="salvarOdontograma()">
+                        <i class="bi bi-save me-1"></i> Salvar Odontograma
+                    </button>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-4 small">
+                <button type="button" class="btn btn-sm btn-outline-secondary paleta-btn" data-status="higido" onclick="selecionarPincel('higido', this)">⬜ Hígido</button>
+                <button type="button" class="btn btn-sm btn-danger paleta-btn paleta-ativa" data-status="carie" onclick="selecionarPincel('carie', this)">🟥 Cárie</button>
+                <button type="button" class="btn btn-sm btn-primary paleta-btn" data-status="restaurado" onclick="selecionarPincel('restaurado', this)">🟦 Restaurado</button>
+                <button type="button" class="btn btn-sm text-white paleta-btn" style="background:#fd7e14;" data-status="canal" onclick="selecionarPincel('canal', this)">🟧 Canal</button>
+                <button type="button" class="btn btn-sm text-white paleta-btn" style="background:#6f42c1;" data-status="extracao" onclick="selecionarPincel('extracao', this)">🟪 Extração</button>
+                <button type="button" class="btn btn-sm btn-dark paleta-btn" data-status="ausente" onclick="selecionarPincel('ausente', this)">⬛ Ausente</button>
+            </div>
+
+            <div class="table-responsive">
+                <div class="d-flex flex-column align-items-center gap-3 py-3 border rounded-3 bg-light" style="min-width: 760px;">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex gap-1">
+                            @foreach (var d in q1)
+                            {
+                                <button type="button" class="dente-btn dente-higido" data-dente="@d" onclick="clicarDente('@d')">
+                                    <span>@d</span><span class="dente-tag" id="tag_@d"></span>
+                                </button>
+                            }
+                        </div>
+                        <div class="border-start border-2 border-secondary" style="height:52px;"></div>
+                        <div class="d-flex gap-1">
+                            @foreach (var d in q2)
+                            {
+                                <button type="button" class="dente-btn dente-higido" data-dente="@d" onclick="clicarDente('@d')">
+                                    <span>@d</span><span class="dente-tag" id="tag_@d"></span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="w-100 text-center text-muted" style="font-size:.72rem;">
+                        Superior Direito (Q1) · Superior Esquerdo (Q2) / Inferior Direito (Q4) · Inferior Esquerdo (Q3)
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex gap-1">
+                            @foreach (var d in q4)
+                            {
+                                <button type="button" class="dente-btn dente-higido" data-dente="@d" onclick="clicarDente('@d')">
+                                    <span>@d</span><span class="dente-tag" id="tag_@d"></span>
+                                </button>
+                            }
+                        </div>
+                        <div class="border-start border-2 border-secondary" style="height:52px;"></div>
+                        <div class="d-flex gap-1">
+                            @foreach (var d in q3)
+                            {
+                                <button type="button" class="dente-btn dente-higido" data-dente="@d" onclick="clicarDente('@d')">
+                                    <span>@d</span><span class="dente-tag" id="tag_@d"></span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ABA 3: DOCUMENTOS CLÍNICOS ==================== -->
+        <div class="tab-pane fade" id="pane-documentos">
+            <ul class="nav nav-pills small mb-3 gap-2" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subRec">Receitas (@Model.Receituarios.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#subAt">Atestados (@Model.Atestados.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#subEx">Pedidos de Exame (@Model.PedidosExame.Count)</button></li>
+            </ul>
+
+            <div class="tab-content small">
+                <!-- RECEITAS -->
+                <!-- RECEITAS (MULTI-MEDICAMENTOS + REGRAS ANVISA) -->
+                <div class="tab-pane fade show active" id="subRec">
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            @if (!Model.Finalizada)
+                            {
+                                <form asp-action="AdicionarReceita" method="post" class="border rounded-3 p-3 bg-light row g-2">
+                                    <input type="hidden" name="consultaId" value="@Model.Id" />
+                                    <datalist id="listaMeds">
+                                        @foreach (var m in medicamentos) { <option value="@m.NomeDose"></option> }
+                                    </datalist>
+
+                                    <div class="col-md-7">
+                                        <label class="form-label fw-semibold mb-1">Tipo de Receituário (ANVISA) *</label>
+                                        <select id="selTipoReceita" name="tipoReceita" class="form-select form-select-sm" onchange="atualizarRegraReceita()">
+                                            <option value="Simples">Simples / Comum (sem limite de itens)</option>
+                                            <option value="Antimicrobiano">Antimicrobiano — RDC 471/2021 (2 vias · 10 dias)</option>
+                                            <option value="ControleEspecial">Controle Especial C1 — Portaria 344 (máx. 3 itens)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label fw-semibold mb-1">CID (opcional)</label>
+                                        <select name="cidCodigo" class="form-select form-select-sm">
+                                            <option value="">Sem CID</option>
+                                            @foreach (var cid in cids) { <option value="@cid.Codigo">@cid.Codigo — @cid.Descricao</option> }
+                                        </select>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <div id="avisoTipoReceita" class="text-muted" style="font-size:.76rem;">
+                                            Receituário comum: adicione quantos medicamentos forem necessários.
+                                        </div>
+                                    </div>
+
+                                    <!-- LISTA DINÂMICA DE MEDICAMENTOS -->
+                                    <div class="col-12" id="listaItensReceita">
+                                        <div class="item-receita border rounded p-2 mb-2 bg-white">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <strong class="text-primary num-item-rec">Medicamento #1</strong>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-md-7">
+                                                    <input name="medicamentoDose" list="listaMeds" class="form-control form-control-sm" placeholder="Medicamento e dosagem *" required />
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <input name="quantidade" class="form-control form-control-sm" placeholder="Qtd (ex: 1 cx / 21 comp.) *" required />
+                                                </div>
+                                                <div class="col-12">
+                                                    <input name="posologiaTempo" class="form-control form-control-sm" placeholder="Posologia (ex: Tomar 1 comp. de 8/8h por 7 dias)" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <button type="button" id="btnAddMedReceita" class="btn btn-sm btn-outline-primary w-100 fw-semibold" onclick="adicionarLinhaReceita()">
+                                            <i class="bi bi-plus-circle me-1"></i> Adicionar outro medicamento neste receituário
+                                        </button>
+                                    </div>
+
+                                    <div class="col-12 mt-1">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="enviadaHistorico" value="true" id="chkHist" checked />
+                                            <label class="form-check-label" for="chkHist">Enviar ao histórico do paciente (RNF019)</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">
+                                            <i class="bi bi-file-earmark-check me-1"></i> Emitir Receituário
+                                        </button>
+                                    </div>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="alert alert-secondary mb-0"><i class="bi bi-lock-fill me-1"></i>Emissão travada após finalização (RNF022).</div>
+                            }
+                        </div>
+
+                        <div class="col-lg-6">
+                            @if (!Model.Receituarios.Any()) { <p class="text-muted">Nenhuma receita emitida nesta consulta.</p> }
+                            @foreach (var r in Model.Receituarios)
+                            {
+                                var itensRec = r.ObterItens();
+                                var badgeTipo = r.TipoReceita switch
+                                {
+                                    "Antimicrobiano" => "bg-warning text-dark",
+                                    "ControleEspecial" => "bg-danger",
+                                    _ => "bg-info text-dark"
+                                };
+                                <div class="border rounded-3 p-3 mb-2 d-flex justify-content-between align-items-start gap-2">
+                                    <div class="flex-grow-1">
+                                        <div class="mb-1">
+                                            <span class="badge @badgeTipo">@r.TipoReceita</span>
+                                            <span class="text-muted ms-1">@r.DataCriacao.ToString("dd/MM/yyyy HH:mm")</span>
+                                            @if (!string.IsNullOrEmpty(r.CidCodigo))
+                                            {
+                                                <span class="badge bg-light text-dark border ms-1">CID: @r.CidCodigo</span>
+                                            }
+                                        </div>
+                                        <ol class="mb-0 ps-3">
+                                            @foreach (var it in itensRec)
+                                            {
+                                                <li class="mb-1">
+                                                    <strong>@it.MedicamentoDose</strong> — @it.Quantidade
+                                                    @if (!string.IsNullOrWhiteSpace(it.PosologiaTempo))
+                                                    {
+                                                        <div class="text-muted">@it.PosologiaTempo</div>
+                                                    }
+                                                </li>
+                                            }
+                                        </ol>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <a asp-action="Documento" asp-route-tipo="receita" asp-route-id="@r.Id" target="_blank" class="btn btn-sm btn-outline-success" title="Imprimir / PDF / GOV.BR"><i class="bi bi-printer"></i></a>
+                                        @if (!Model.Finalizada)
+                                        {
+                                            <form asp-action="ExcluirReceita" method="post">
+                                                <input type="hidden" name="id" value="@r.Id" />
+                                                <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ATESTADOS -->
+                <div class="tab-pane fade" id="subAt">
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            @if (!Model.Finalizada)
+                            {
+                                <form asp-action="AdicionarAtestado" method="post" class="border rounded-3 p-3 bg-light row g-2">
+                                    <input type="hidden" name="consultaId" value="@Model.Id" />
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold mb-1">Texto / Motivo *</label>
+                                        <textarea name="motivo" rows="3" class="form-control form-control-sm" required>@(Model.Medico?.AtestadoBase ?? "Atesto para os devidos fins que o(a) paciente esteve sob cuidados odontológicos nesta data.")</textarea>
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label fw-semibold mb-1">Dias *</label>
+                                        <input name="dias" class="form-control form-control-sm" value="1" required />
+                                    </div>
+                                    <div class="col-8">
+                                        <label class="form-label fw-semibold mb-1">CID (RNF009)</label>
+                                        <select name="cidCodigo" class="form-select form-select-sm">
+                                            <option value="">Sem CID</option>
+                                            @foreach (var cid in cids) { <option value="@cid.Codigo">@cid.Codigo — @cid.Descricao</option> }
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">Emitir Atestado</button>
+                                    </div>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="alert alert-secondary mb-0"><i class="bi bi-lock-fill me-1"></i>Emissão travada após finalização (RNF022).</div>
+                            }
+                        </div>
+                        <div class="col-lg-7">
+                            @if (!Model.Atestados.Any()) { <p class="text-muted">Nenhum atestado emitido nesta consulta.</p> }
+                            @foreach (var a in Model.Atestados)
+                            {
+                                <div class="border rounded-3 p-3 mb-2 d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <strong>@a.Dias dia(s) de afastamento</strong> @(string.IsNullOrEmpty(a.CidCodigo) ? "" : $"— CID: {a.CidCodigo}")
+                                        <div>@a.Motivo</div>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <a asp-action="Documento" asp-route-tipo="atestado" asp-route-id="@a.Id" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-printer"></i></a>
+                                        @if (!Model.Finalizada)
+                                        {
+                                            <form asp-action="ExcluirAtestado" method="post">
+                                                <input type="hidden" name="id" value="@a.Id" />
+                                                <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EXAMES -->
+                <div class="tab-pane fade" id="subEx">
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            @if (!Model.Finalizada)
+                            {
+                                <form asp-action="AdicionarPedidoExame" method="post" class="border rounded-3 p-3 bg-light row g-2">
+                                    <input type="hidden" name="consultaId" value="@Model.Id" />
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold mb-1">Tipo de Exame *</label>
+                                        <input name="tipoExame" class="form-control form-control-sm" placeholder="Radiografia Panorâmica / Periapical" required />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold mb-1">Região / Dente</label>
+                                        <input name="localizacao" class="form-control form-control-sm" placeholder="Dente 36" />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold mb-1">CID (opcional)</label>
+                                        <select name="cidCodigo" class="form-select form-select-sm">
+                                            <option value="">Sem CID</option>
+                                            @foreach (var cid in cids) { <option value="@cid.Codigo">@cid.Codigo — @cid.Descricao</option> }
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold mb-1">Indicação Clínica *</label>
+                                        <input name="motivoSolicitacao" class="form-control form-control-sm" placeholder="Avaliação de lesão periapical" required />
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">Emitir Pedido de Exame</button>
+                                    </div>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="alert alert-secondary mb-0"><i class="bi bi-lock-fill me-1"></i>Emissão travada após finalização (RNF022).</div>
+                            }
+                        </div>
+                        <div class="col-lg-7">
+                            @if (!Model.PedidosExame.Any()) { <p class="text-muted">Nenhum pedido de exame emitido nesta consulta.</p> }
+                            @foreach (var e in Model.PedidosExame)
+                            {
+                                <div class="border rounded-3 p-3 mb-2 d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <strong>@e.TipoExame</strong> @(string.IsNullOrEmpty(e.Localizacao) ? "" : $"({e.Localizacao})")
+                                        <div>@e.MotivoSolicitacao</div>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <a asp-action="Documento" asp-route-tipo="exame" asp-route-id="@e.Id" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-printer"></i></a>
+                                        @if (!Model.Finalizada)
+                                        {
+                                            <form asp-action="ExcluirPedidoExame" method="post">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ABA 4: ORÇAMENTO (GOVERNADO PELO ADMIN) ==================== -->
+        <div class="tab-pane fade" id="pane-orcamento">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <!-- Selecionar procedimento tabelado -->
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <h6 class="fw-bold mb-2" style="color:#0b4f5c;"><i class="bi bi-plus-circle me-1"></i>Adicionar Procedimento da Tabela Oficial</h6>
+                        <p class="small text-muted mb-2">Os valores são definidos exclusivamente pela Administração.</p>
+                        <form asp-controller="ClinicaExtras" asp-action="AdicionarOrcamento" method="post" class="row g-2 small">
+                            <input type="hidden" name="consultaId" value="@Model.Id" />
+                            <div class="col-12">
+                                <label class="form-label fw-semibold mb-1">Procedimento *</label>
+                                <select name="procedimentoTabelaId" class="form-select form-select-sm" required>
+                                    <option value="">Selecione um procedimento...</option>
+                                    @foreach (var proc in procedimentosAtivos)
+                                    {
+                                        <option value="@proc.Id">@proc.Categoria — @proc.Nome (R$ @proc.ValorBase.ToString("N2"))</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold mb-1">Dente / Região (opcional)</label>
+                                <input name="denteRegiao" class="form-control form-control-sm" placeholder="ex: Dente 36 / Arcada Superior" />
+                            </div>
+                            <div class="col-12 mt-2">
+                                <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">Adicionar ao Plano</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Aplicar Desconto Total (limitado ao teto do Admin) -->
+                    <div class="border rounded-3 p-3">
+                        <h6 class="fw-bold mb-1" style="color:#0b4f5c;"><i class="bi bi-percent me-1"></i>Desconto Total no Orçamento</h6>
+                        <p class="small text-muted mb-2">
+                            Teto máximo autorizado pela Administração: <strong class="text-danger">@tetoDesconto.ToString("0.##")%</strong>
+                        </p>
+                        <form asp-controller="ClinicaExtras" asp-action="AplicarDesconto" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="consultaId" value="@Model.Id" />
+                            <div class="input-group input-group-sm">
+                                <input type="number" step="0.5" min="0" max="@tetoDesconto.ToString("0.##", CultureInfo.InvariantCulture)"
+                                       name="descontoPercentual"
+                                       value="@descPerc.ToString("0.##", CultureInfo.InvariantCulture)"
+                                       class="form-control fw-bold" required />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold text-nowrap">Aplicar</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Lista e Resumo Financeiro -->
+                <div class="col-lg-7">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0" style="color:#0b4f5c;">Itens do Plano de Tratamento</h6>
+                        @if (itensOrcamento.Any())
+                        {
+                            <a asp-controller="ClinicaExtras" asp-action="OrcamentoPdf" asp-route-consultaId="@Model.Id" target="_blank"
+                               class="btn btn-sm btn-outline-success fw-semibold">
+                                <i class="bi bi-printer me-1"></i> Imprimir Orçamento PDF
+                            </a>
+                        }
+                    </div>
+
+                    @if (!itensOrcamento.Any())
+                    {
+                        <div class="border rounded-3 p-4 text-center text-muted small">
+                            Nenhum procedimento selecionado ainda. Escolha na lista ao lado para montar o orçamento.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive border rounded-3 mb-3">
+                            <table class="table table-sm table-hover align-middle small mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Procedimento</th>
+                                        <th class="text-end">Valor Base</th>
+                                        <th class="text-center">Status</th>
+                                        <th class="text-end">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in itensOrcamento)
+                                    {
+                                        var badgeCor = item.Status switch { "Pago" => "bg-success", "Aprovado" => "bg-primary", _ => "bg-warning text-dark" };
+                                        <tr>
+                                            <td>
+                                                <strong>@item.Procedimento</strong>
+                                                @if (!string.IsNullOrWhiteSpace(item.DenteRegiao)) { <span class="text-muted">(@item.DenteRegiao)</span> }
+                                            </td>
+                                            <td class="text-end text-nowrap">R$ @item.Valor.ToString("N2")</td>
+                                            <td class="text-center"><span class="badge @badgeCor">@item.Status</span></td>
+                                            <td class="text-end text-nowrap">
+                                                @if (item.Status != "Pago")
+                                                {
+                                                    <form asp-controller="ClinicaExtras" asp-action="ExcluirOrcamento" method="post" class="d-inline" onsubmit="return confirm('Remover item?');">
+                                                        <input type="hidden" name="id" value="@item.Id" />
+                                                        <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                        <button class="btn btn-sm btn-outline-danger py-0 px-1" title="Remover item"><i class="bi bi-trash"></i></button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-success small"><i class="bi bi-check-circle-fill"></i></span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="border rounded-3 p-3 bg-light small">
+                        <div class="alert alert-light border small mt-2 mb-0 py-2">
+                            <i class="bi bi-info-circle me-1 text-primary"></i>
+                            A aprovação e o recebimento do pagamento são feitos no <strong>Caixa da Secretaria</strong> assim que a consulta for finalizada.
+                        </div>
+                            <div class="d-flex justify-content-between">
+                                <span>Subtotal tabelado:</span>
+                                <strong>R$ @subtotalOrc.ToString("N2")</strong>
+                            </div>
+                            @if (descPerc > 0)
+                            {
+                                <div class="d-flex justify-content-between text-primary">
+                                    <span>Desconto aplicado (@descPerc.ToString("0.##")%):</span>
+                                    <strong>- R$ @valorDesconto.ToString("N2")</strong>
+                                </div>
+                            }
+                            <hr class="my-2" />
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold fs-6" style="color:#0b4f5c;">Total Líquido: R$ @totalFinalOrc.ToString("N2")</span>
+                                <span class="text-success fw-semibold">Recebido: R$ @pagoLiquido.ToString("N2")</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ABA 5: RETORNO (RNF013) ==================== -->
+        <div class="tab-pane fade" id="pane-retorno">
+            <div class="row justify-content-center">
+                <div class="col-lg-7">
+                    <h6 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-arrow-repeat me-1"></i>Agendar Retorno para @Model.Paciente?.Nome</h6>
+                    <form asp-action="AgendarRetorno" method="post" class="row g-3 border rounded-3 p-3 bg-light">
+                        <input type="hidden" name="consultaOrigemId" value="@Model.Id" />
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Data do Retorno</label>
+                            <input id="retData" type="date" name="data" class="form-control form-control-sm" min="@hojeIso" value="@retornoSugestaoIso" required onchange="carregarSlotsRetorno()" />
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Motivo / Procedimento</label>
+                            <input name="procedimento" class="form-control form-control-sm" value="Retorno — @Model.Procedimento" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Horários Disponíveis</label>
+                            <input type="hidden" id="retHorario" name="horario" required />
+                            <div id="retGrade" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+                        <div class="col-12">
+                            <button id="btnRetorno" type="submit" class="btn btn-sm btn-odonto fw-semibold" disabled>
+                                <i class="bi bi-calendar-check me-1"></i> Confirmar Retorno
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ANAMNESE -->
+<div class="modal fade" id="modalAnamnese" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SalvarAnamnese" method="post">
+                <input type="hidden" name="consultaId" value="@Model.Id" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Anamnese & Alertas Clínicos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-2">
+                    @foreach (var item in opcoesAnamnese)
+                    {
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="anamneseAlertas" value="@item" id="modAn_@item.GetHashCode()" checked="@alertasLista.Contains(item)" />
+                                <label class="form-check-label small" for="modAn_@item.GetHashCode()">@item</label>
+                            </div>
+                        </div>
+                    }
+                    <div class="col-12 mt-2">
+                        <label class="form-label small fw-semibold">Observações / Medicamentos de Uso Contínuo</label>
+                        <textarea name="alergiasObs" rows="2" class="form-control form-control-sm">@Model.Paciente?.AlergiasObs</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold">Salvar Alertas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EMERGÊNCIAS MÉDICAS / SAMU 192 -->
+<div class="modal fade" id="modalEmergencia" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-octagon-fill me-2"></i>Protocolo Rápido de Emergências Médicas — SAMU 192</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                <div class="alert alert-danger mb-3">
+                    <div class="fw-bold fs-6 mb-1"><i class="bi bi-telephone-fill me-1"></i> Checklist para Acionar o SAMU (192)</div>
+                    <div><strong>Local / Endereço:</strong> @(clinica?.NomeClinica ?? "OdontoCare") — @(clinica?.Endereco ?? "Informar endereço")</div>
+                    <div><strong>Telefone de retorno:</strong> @(clinica?.Telefone ?? "—")</div>
+                    <div><strong>Paciente:</strong> @Model.Paciente?.Nome (@Model.Paciente?.Idade anos) · <strong>ASA:</strong> @(Model.ClassificacaoAsa ?? "N/I") · <strong>Alertas:</strong> @(Model.Paciente?.AnamneseAlertas ?? "Nenhum")</div>
+                    <div><strong>Sinais atuais:</strong> PA @(Model.PressaoArterial ?? "—") · FC @(Model.FrequenciaCardiaca?.ToString() ?? "—") bpm · SpO₂ @(Model.SaturacaoO2?.ToString() ?? "—")% · Glicemia @(Model.Glicemia?.ToString() ?? "—") mg/dL</div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">1. Lipotimia / Síncope Vasovagal</strong><ul class="mb-0 ps-3 mt-1"><li>Interromper procedimento e remover materiais da boca.</li><li><strong>Posição de Trendelenburg</strong> (supina, pernas elevadas ~15°).</li><li>Afrouxar roupas, liberar vias aéreas e monitorar sinais vitais.</li></ul></div></div>
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">2. Hiperventilação</strong><ul class="mb-0 ps-3 mt-1"><li>Acalmar o paciente em posição ereta/confortável.</li><li>Reinalação de CO₂ (mãos em concha sobre nariz e boca).</li><li><strong>NÃO administrar oxigênio suplementar.</strong></li></ul></div></div>
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">3. Hipoglicemia (&lt; 70 mg/dL)</strong><ul class="mb-0 ps-3 mt-1"><li><strong>Consciente:</strong> carboidrato oral rápido (suco, água com açúcar, gel de glicose).</li><li><strong>Inconsciente:</strong> NÃO ofertar nada via oral; acionar 192.</li></ul></div></div>
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">4. Obstrução de Vias Aéreas (OVACE)</strong><ul class="mb-0 ps-3 mt-1"><li>Parcial com tosse eficaz: estimular tosse e observar.</li><li>Grave (consciente): <strong>Manobra de Heimlich</strong>.</li><li>Se perder consciência: iniciar RCP e acionar 192.</li></ul></div></div>
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">5. Angina Pectoris / Suspeita de IAM</strong><ul class="mb-0 ps-3 mt-1"><li>Interromper atendimento; posição semi-sentada confortável.</li><li>Oxigênio suplementar e monitoramento contínuo.</li><li>Dor persistente / suspeita de IAM: acionar <strong>SAMU 192</strong> imediatamente.</li></ul></div></div>
+                    <div class="col-md-6"><div class="border rounded p-2 h-100"><strong class="text-danger">6. PCR & Uso do DEA</strong><ul class="mb-0 ps-3 mt-1"><li>Acionar 192, pedir DEA e iniciar compressões torácicas imediatas.</li><li>Aplicar pás adesivas e <strong>afastar todos</strong> durante análise e choque.</li><li>Chocáveis: FV / TV sem pulso (Assistolia: manter RCP).</li></ul></div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar Protocolo</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const consultaIdAt = @Model.Id;
+    const pacienteIdAt = @Model.PacienteId;
+    const medicoIdAt = @Model.MedicoId;
+    const slotsRet = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+    // ==================== PERSISTÊNCIA DA ABA ATIVA ====================
+    const chaveAba = `abaAtendimento_${consultaIdAt}`;
+
+    function ativarAbaPorNome(nome) {
+        const btn = document.querySelector(`#abasAtendimento button[data-aba="${nome}"]`);
+        if (btn) new bootstrap.Tab(btn).show();
+    }
+
+    document.querySelectorAll('#abasAtendimento button[data-bs-toggle="tab"]').forEach(btn => {
+        btn.addEventListener('shown.bs.tab', e => {
+            sessionStorage.setItem(chaveAba, e.target.dataset.aba);
+        });
+    });
+
+    // ==================== ODONTOGRAMA ====================
+    let pincelAtual = 'carie';
+    let odontograma = {};
+    const siglasStatus = { higido: '', carie: 'CÁR', restaurado: 'RES', canal: 'END', extracao: 'EXT', ausente: 'AUS' };
+
+    try {
+        odontograma = JSON.parse(@Html.Raw(JsonSerializer.Serialize(Model.Paciente?.OdontogramaJson ?? "{}"))) || {};
+    } catch { odontograma = {}; }
+
+    function selecionarPincel(status, btn) {
+        pincelAtual = status;
+        document.querySelectorAll('.paleta-btn').forEach(b => b.classList.remove('paleta-ativa'));
+        btn.classList.add('paleta-ativa');
+    }
+
+    function aplicarVisualDente(dente, status) {
+        const btn = document.querySelector(`.dente-btn[data-dente="${dente}"]`);
+        const tag = document.getElementById(`tag_${dente}`);
+        if (!btn) return;
+        btn.className = `dente-btn dente-${status || 'higido'}`;
+        if (tag) tag.textContent = siglasStatus[status || 'higido'] || '';
+    }
+
+    function clicarDente(dente) {
+        if (pincelAtual === 'higido') delete odontograma[dente];
+        else odontograma[dente] = pincelAtual;
+        aplicarVisualDente(dente, odontograma[dente] || 'higido');
+        const st = document.getElementById('statusOdonto');
+        st.className = 'small text-warning fw-semibold';
+        st.textContent = 'Alterações pendentes...';
+    }
+
+    async function salvarOdontograma() {
+        const statusEl = document.getElementById('statusOdonto');
+        statusEl.className = 'small text-muted fw-semibold';
+        statusEl.textContent = 'Salvando...';
+        try {
+            const res = await fetch('/Medico/SalvarOdontograma', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pacienteId: pacienteIdAt, odontogramaJson: JSON.stringify(odontograma) })
+            });
+            if (!res.ok) {
+                statusEl.className = 'small text-danger fw-semibold';
+                statusEl.textContent = `Erro HTTP ${res.status}`;
+                return;
+            }
+            const json = await res.json();
+            statusEl.className = json.sucesso ? 'small text-success fw-semibold' : 'small text-danger fw-semibold';
+            statusEl.textContent = json.sucesso ? '✅ Salvo!' : (json.mensagem || 'Erro ao salvar');
+        } catch (err) {
+            statusEl.className = 'small text-danger fw-semibold';
+            statusEl.textContent = 'Falha: ' + err.message;
+        }
+    }
+
+    // ==================== BRIEFING IA + MARKDOWN ====================
+    function formatarMarkdown(texto) {
+        return (texto || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/^\s*[-*]\s+/gm, '• ')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>');
+    }
+
+    async function gerarResumoIa() {
+        const btn = document.getElementById('btnResumoIa');
+        const box = document.getElementById('boxResumoIa');
+        const conteudo = document.getElementById('conteudoResumoIa');
+        const badge = document.getElementById('badgeModoIa');
+
+        btn.disabled = true;
+        box.classList.remove('d-none');
+        conteudo.textContent = 'Analisando anamnese, odontograma e histórico do paciente...';
+        badge.textContent = 'Processando...';
+
+        try {
+            const res = await fetch(`/Medico/ResumirHistoricoIa?consultaId=${consultaIdAt}`, { method: 'POST' });
+            const json = await res.json();
+            conteudo.innerHTML = formatarMarkdown(json.resumo);
+            badge.textContent = json.usouIa ? 'IA Generativa' : 'Resumo Automático';
+        } catch {
+            conteudo.textContent = 'Não foi possível gerar o resumo no momento.';
+            badge.textContent = 'Erro';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // ==================== PRONTUÁRIO & RETORNOS ====================
+    function carregarProntuarioBase() {
+        const base = document.getElementById('prontuarioBaseOculto').value;
+        const campo = document.getElementById('txtProntuario');
+        if (!campo.value.trim() || confirm('Substituir o texto atual pelo seu Prontuário Base?')) {
+            campo.value = base;
+        }
+    }
+
+    function finalizarConsultaSubmit() {
+        if (!confirm('Finalizar esta consulta agora?\n\nAtenção (RNF022): após finalizar, NÃO será possível alterar prontuário, receitas, atestados ou pedidos de exame.')) return;
+        document.getElementById('prontuarioFinal').value = document.getElementById('txtProntuario').value;
+        document.getElementById('formFinalizar').submit();
+    }
+
+    async function carregarSlotsRetorno() {
+        const data = document.getElementById('retData').value;
+        const grade = document.getElementById('retGrade');
+        const input = document.getElementById('retHorario');
+        const btn = document.getElementById('btnRetorno');
+
+        input.value = '';
+        btn.disabled = true;
+        grade.innerHTML = '<span class="text-muted small">Carregando...</span>';
+
+        const res = await fetch(`/api/agenda/horarios?data=${encodeURIComponent(data)}&medicoId=${medicoIdAt}`);
+        const json = await res.json();
+        const ocupados = json.ocupados || [];
+
+        grade.innerHTML = '';
+        slotsRet.forEach(h => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            if (ocupados.includes(h)) {
+                b.className = 'btn btn-sm btn-secondary opacity-50 py-1 px-2';
+                b.disabled = true;
+                b.textContent = `${h} (Ocup.)`;
+            } else {
+                b.className = 'btn btn-sm btn-outline-success py-1 px-2 slot-ret';
+                b.textContent = h;
+                b.onclick = () => {
+                    document.querySelectorAll('.slot-ret').forEach(x => {
+                        x.classList.remove('btn-success', 'text-white');
+                        x.classList.add('btn-outline-success');
+                    });
+                    b.classList.remove('btn-outline-success');
+                    b.classList.add('btn-success', 'text-white');
+                    input.value = h;
+                    btn.disabled = false;
+                };
+            }
+            grade.appendChild(b);
+        });
+    }
+
+    // ==================== MULTI-MEDICAMENTOS NO RECEITUÁRIO ====================
+    function renumerarItensReceita() {
+        const blocos = document.querySelectorAll('#listaItensReceita .item-receita');
+        blocos.forEach((b, idx) => {
+            const titulo = b.querySelector('.num-item-rec');
+            if (titulo) titulo.textContent = `Medicamento #${idx + 1}`;
+        });
+        atualizarRegraReceita();
+    }
+
+    function atualizarRegraReceita() {
+        const sel = document.getElementById('selTipoReceita');
+        const aviso = document.getElementById('avisoTipoReceita');
+        const btnAdd = document.getElementById('btnAddMedReceita');
+        if (!sel || !aviso || !btnAdd) return;
+
+        const qtd = document.querySelectorAll('#listaItensReceita .item-receita').length;
+        const tipo = sel.value;
+
+        if (tipo === 'ControleEspecial') {
+            aviso.className = 'text-danger fw-semibold';
+            aviso.textContent = `Portaria 344/98 (Lista C1): máximo de 3 substâncias por receita (${qtd}/3). Não misturar com antimicrobianos.`;
+            btnAdd.disabled = qtd >= 3;
+        } else if (tipo === 'Antimicrobiano') {
+            aviso.className = 'text-warning-emphasis fw-semibold';
+            aviso.textContent = 'RDC 471/2021: sem limite de itens, validade 10 dias (2 vias). Pode incluir remédios comuns, mas nunca controlados C1.';
+            btnAdd.disabled = false;
+        } else {
+            aviso.className = 'text-muted';
+            aviso.textContent = 'Receituário comum: adicione quantos medicamentos forem necessários.';
+            btnAdd.disabled = false;
+        }
+    }
+
+    function adicionarLinhaReceita() {
+        const sel = document.getElementById('selTipoReceita');
+        const container = document.getElementById('listaItensReceita');
+        const qtd = container.querySelectorAll('.item-receita').length;
+
+        if (sel && sel.value === 'ControleEspecial' && qtd >= 3) {
+            alert('Pela Portaria 344/98 (ANVISA), Receituário de Controle Especial (Lista C1) permite no máximo 3 substâncias.');
+            return;
+        }
+
+        const div = document.createElement('div');
+        div.className = 'item-receita border rounded p-2 mb-2 bg-white';
+        div.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong class="text-primary num-item-rec">Medicamento #${qtd + 1}</strong>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removerLinhaReceita(this)" title="Remover">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-7">
+                    <input name="medicamentoDose" list="listaMeds" class="form-control form-control-sm" placeholder="Medicamento e dosagem *" required />
+                </div>
+                <div class="col-md-5">
+                    <input name="quantidade" class="form-control form-control-sm" placeholder="Qtd (ex: 1 cx / 10 comp.) *" required />
+                </div>
+                <div class="col-12">
+                    <input name="posologiaTempo" class="form-control form-control-sm" placeholder="Posologia (ex: Tomar 1 comp. se dor ou febre)" />
+                </div>
+            </div>
+        `;
+        container.appendChild(div);
+        renumerarItensReceita();
+    }
+
+    function removerLinhaReceita(btn) {
+        btn.closest('.item-receita')?.remove();
+        renumerarItensReceita();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Object.keys(odontograma).forEach(d => aplicarVisualDente(d, odontograma[d]));
+        carregarSlotsRetorno();
+
+        const params = new URLSearchParams(window.location.search);
+        const abaUrl = params.get('aba');
+        const abaSalva = abaUrl || sessionStorage.getItem(chaveAba);
+        if (abaSalva) ativarAbaPorNome(abaSalva);
+    });
+</script>
+}

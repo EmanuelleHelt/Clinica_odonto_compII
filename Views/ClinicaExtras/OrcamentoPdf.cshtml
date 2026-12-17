@@ -1,0 +1,108 @@
+@model Consulta
+@{
+    ViewData["Title"] = "Orçamento Odontológico";
+    var clinica = ViewBag.Consultorio as Consultorio;
+    var itens = ViewBag.Itens as List<ItemOrcamento> ?? new();
+    var subtotal = itens.Sum(i => i.Valor);
+    var descPerc = Model.DescontoPercentual;
+    var valorDesconto = Math.Round(subtotal * (descPerc / 100m), 2);
+    var totalFinal = Math.Max(0, subtotal - valorDesconto);
+    var pagoBruto = itens.Where(i => i.Status == "Pago").Sum(i => i.Valor);
+    var pagoLiquido = Math.Round(pagoBruto * (1m - (descPerc / 100m)), 2);
+    var restante = Math.Max(0, totalFinal - pagoLiquido);
+}
+
+<div class="card p-3 mb-4 no-print">
+    <div class="d-flex justify-content-between align-items-center">
+        <button onclick="window.print()" class="btn btn-odonto fw-semibold">
+            <i class="bi bi-printer-fill me-1"></i> Imprimir / Salvar PDF
+        </button>
+        <button onclick="window.close()" class="btn btn-outline-secondary btn-sm">Fechar</button>
+    </div>
+</div>
+
+<div class="card p-5 mx-auto bg-white" style="max-width: 820px;">
+    <div class="text-center border-bottom pb-3 mb-4">
+        <h4 class="fw-bold mb-1" style="color:#0b4f5c;">@(clinica?.NomeClinica ?? "OdontoCare Clínica Odontológica")</h4>
+        <div class="small text-muted">
+            CNPJ: @(clinica?.Cnpj ?? "—") · @(clinica?.Endereco ?? "") · Tel: @(clinica?.Telefone ?? "")
+        </div>
+    </div>
+
+    <h5 class="text-center fw-bold mb-4">PLANO DE TRATAMENTO E ORÇAMENTO</h5>
+
+    <div class="border rounded p-3 mb-4 small bg-light">
+        <div class="row g-2">
+            <div class="col-md-7"><strong>Paciente:</strong> @Model.Paciente?.Nome</div>
+            <div class="col-md-5"><strong>CPF:</strong> @Model.Paciente?.Cpf</div>
+            <div class="col-md-7"><strong>Profissional:</strong> @Model.Medico?.Nome (@Model.Medico?.Cro)</div>
+            <div class="col-md-5"><strong>Convênio:</strong> @(Model.Paciente?.Convenio?.NomeFantasia ?? "Particular")</div>
+        </div>
+    </div>
+
+    <table class="table table-bordered align-middle small mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>Procedimento (Tabela Oficial)</th>
+                <th>Dente / Região</th>
+                <th>Status</th>
+                <th class="text-end">Valor Base</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var i in itens)
+            {
+                <tr>
+                    <td>@i.Procedimento</td>
+                    <td>@(i.DenteRegiao ?? "—")</td>
+                    <td>@i.Status</td>
+                    <td class="text-end">R$ @i.Valor.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end">Subtotal</td>
+                <td class="text-end">R$ @subtotal.ToString("N2")</td>
+            </tr>
+            @if (descPerc > 0)
+            {
+                <tr class="text-primary">
+                    <td colspan="3" class="text-end">Desconto concedido (@descPerc.ToString("0.##")%)</td>
+                    <td class="text-end">- R$ @valorDesconto.ToString("N2")</td>
+                </tr>
+            }
+            <tr class="table-light fw-bold">
+                <td colspan="3" class="text-end">TOTAL LÍQUIDO DO PLANO</td>
+                <td class="text-end">R$ @totalFinal.ToString("N2")</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end text-success">Valor já pago</td>
+                <td class="text-end text-success">R$ @pagoLiquido.ToString("N2")</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end">Saldo pendente</td>
+                <td class="text-end">R$ @restante.ToString("N2")</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <p class="small text-muted mb-5">
+        Orçamento válido por 30 dias a partir de @DateTime.Now.ToString("dd/MM/yyyy"). Valores baseados na tabela oficial da clínica.
+    </p>
+
+    <div class="row text-center pt-4 mt-4 small">
+        <div class="col-6">
+            <div class="mx-auto border-top pt-2" style="max-width: 260px;">
+                <strong>@Model.Medico?.Nome</strong><br />
+                <span class="text-muted">@Model.Medico?.Cro</span>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="mx-auto border-top pt-2" style="max-width: 260px;">
+                <strong>@Model.Paciente?.Nome</strong><br />
+                <span class="text-muted">Ciência / Aprovação do Paciente</span>
+            </div>
+        </div>
+    </div>
+</div>

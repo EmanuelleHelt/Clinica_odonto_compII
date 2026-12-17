@@ -1,0 +1,307 @@
+@model Consulta
+@inject Clinica_odonto_compII.Data.AppDbContext Db
+@{
+    var clinica = Db.Consultorios.FirstOrDefault();
+    var itensOrcamento = Db.ItensOrcamento
+        .Where(i => i.ConsultaId == Model.Id)
+        .OrderBy(i => i.Id)
+        .ToList();
+
+    var totalOrcamento = itensOrcamento.Sum(i => i.Valor);
+    var totalPago = itensOrcamento.Where(i => i.Status == "Pago").Sum(i => i.Valor);
+
+    // Avaliacao automatica de alertas de sinais vitais e ASA
+    var alertasCriticos = new System.Collections.Generic.List<string>();
+    var alertasAtencao = new System.Collections.Generic.List<string>();
+
+    if (!string.IsNullOrWhiteSpace(Model.PressaoArterial))
+    {
+        var partes = Model.PressaoArterial.Split(new[] { '/', 'x', 'X' }, StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 2 && int.TryParse(partes[0].Trim(), out int sis) && int.TryParse(partes[1].Trim(), out int dia))
+        {
+            if (sis >= 160 || dia >= 100)
+                alertasCriticos.Add($"Pressão Arterial elevada ({sis}/{dia} mmHg): risco hipertensivo — avaliar adiamento de procedimento eletivo.");
+            else if (sis >= 140 || dia >= 90)
+                alertasAtencao.Add($"PA limítrofe/elevada ({sis}/{dia} mmHg): monitorar e limitar vasoconstritor.");
+        }
+    }
+
+    if (Model.FrequenciaCardiaca.HasValue && (Model.FrequenciaCardiaca < 50 || Model.FrequenciaCardiaca > 110))
+        alertasAtencao.Add($"Frequência Cardíaca fora da faixa habitual ({Model.FrequenciaCardiaca} bpm).");
+
+    if (Model.SaturacaoO2.HasValue && Model.SaturacaoO2 < 94)
+        alertasCriticos.Add($"Dessaturação detectada (SpO₂ {Model.SaturacaoO2}%): avaliar vias aéreas e oxigenoterapia.");
+
+    if (Model.Glicemia.HasValue)
+    {
+        if (Model.Glicemia < 70)
+            alertasCriticos.Add($"HIPOGLICEMIA ({Model.Glicemia} mg/dL): interromper atendimento e ofertar carboidrato oral se consciente!");
+        else if (Model.Glicemia > 200)
+            alertasAtencao.Add($"Hiperglicemia ({Model.Glicemia} mg/dL): atenção a risco infeccioso e descompensação.");
+    }
+
+    if (Model.ClassificacaoAsa == "ASA IV")
+        alertasCriticos.Add("Paciente ASA IV: contraindicação para tratamento odontológico eletivo em consultório.");
+    else if (Model.ClassificacaoAsa == "ASA III")
+        alertasAtencao.Add("Paciente ASA III: requer protocolo modificado e monitoramento contínuo.");
+}
+
+<div class="row g-4 mb-4">
+    <!-- TRIAGEM: SINAIS VITAIS + ASA + EMERGÊNCIA -->
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-activity me-2"></i>Sinais Vitais & Risco ASA</h5>
+                    <span class="text-muted small">Triagem pré-operatória com alertas automáticos</span>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalEmergencia">
+                    <i class="bi bi-telephone-outbound-fill me-1"></i> Emergência / SAMU 192
+                </button>
+            </div>
+
+            @foreach (var msg in alertasCriticos)
+            {
+                <div class="alert alert-danger py-2 px-3 small mb-2 fw-semibold">
+                    <i class="bi bi-exclamation-octagon-fill me-1"></i> @msg
+                </div>
+            }
+            @foreach (var msg in alertasAtencao)
+            {
+                <div class="alert alert-warning py-2 px-3 small mb-2">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @msg
+                </div>
+            }
+
+            <form asp-controller="ClinicaExtras" asp-action="SalvarSinaisVitais" method="post" class="row g-2 small">
+                <input type="hidden" name="consultaId" value="@Model.Id" />
+
+                <div class="col-md-4 col-6">
+                    <label class="form-label fw-semibold mb-1">PA (mmHg)</label>
+                    <input name="pressaoArterial" value="@Model.PressaoArterial" class="form-control form-control-sm" placeholder="ex: 120/80" />
+                </div>
+                <div class="col-md-4 col-6">
+                    <label class="form-label fw-semibold mb-1">FC (bpm)</label>
+                    <input type="number" name="frequenciaCardiaca" value="@Model.FrequenciaCardiaca" class="form-control form-control-sm" placeholder="60-100" />
+                </div>
+                <div class="col-md-4 col-6">
+                    <label class="form-label fw-semibold mb-1">SpO₂ (%)</label>
+                    <input type="number" name="saturacaoO2" value="@Model.SaturacaoO2" class="form-control form-control-sm" placeholder="95-100" />
+                </div>
+                <div class="col-md-5 col-6">
+                    <label class="form-label fw-semibold mb-1">Glicemia (mg/dL)</label>
+                    <input type="number" name="glicemia" value="@Model.Glicemia" class="form-control form-control-sm" placeholder="ex: 95" />
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label fw-semibold mb-1">Classificação ASA</label>
+                    <select name="classificacaoAsa" class="form-select form-select-sm">
+                        <option value="">Não classificado</option>
+                        <option value="ASA I" selected="@(Model.ClassificacaoAsa == "ASA I")">ASA I — Saudável</option>
+                        <option value="ASA II" selected="@(Model.ClassificacaoAsa == "ASA II")">ASA II — Doença sistêmica leve/controlada</option>
+                        <option value="ASA III" selected="@(Model.ClassificacaoAsa == "ASA III")">ASA III — Doença grave com limitação</option>
+                        <option value="ASA IV" selected="@(Model.ClassificacaoAsa == "ASA IV")">ASA IV — Ameaça constante à vida</option>
+                    </select>
+                </div>
+                <div class="col-12 mt-2">
+                    <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">
+                        <i class="bi bi-check2-square me-1"></i> Registrar Sinais Vitais & ASA
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- PLANO DE TRATAMENTO / ORÇAMENTO -->
+    <div class="col-lg-6">
+        <div class="card p-4 h-100 d-flex flex-column">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-cash-coin me-2"></i>Orçamento & Plano de Tratamento</h5>
+                    <span class="text-muted small">Integrado ao faturamento do Dashboard Administrativo</span>
+                </div>
+                @if (itensOrcamento.Any())
+                {
+                    <a asp-controller="ClinicaExtras" asp-action="OrcamentoPdf" asp-route-consultaId="@Model.Id" target="_blank"
+                       class="btn btn-sm btn-outline-success fw-semibold">
+                        <i class="bi bi-printer me-1"></i> Orçamento PDF
+                    </a>
+                }
+            </div>
+
+            <form asp-controller="ClinicaExtras" asp-action="AdicionarOrcamento" method="post" class="row g-2 small bg-light border rounded p-2 mb-3">
+                <input type="hidden" name="consultaId" value="@Model.Id" />
+                <div class="col-md-5">
+                    <input name="procedimento" class="form-control form-control-sm" placeholder="Procedimento (ex: Restauração) *" required />
+                </div>
+                <div class="col-md-3">
+                    <input name="denteRegiao" class="form-control form-control-sm" placeholder="Dente/Região" />
+                </div>
+                <div class="col-md-2">
+                    <input name="valor" class="form-control form-control-sm" placeholder="R$ 250,00" required />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-odonto w-100 fw-semibold">+ Add</button>
+                </div>
+            </form>
+
+            @if (!itensOrcamento.Any())
+            {
+                <p class="small text-muted mb-auto">Nenhum procedimento orçado nesta consulta ainda.</p>
+            }
+            else
+            {
+                <div class="table-responsive mb-2" style="max-height: 210px; overflow-y: auto;">
+                    <table class="table table-sm align-middle small mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Procedimento</th>
+                                <th>Valor</th>
+                                <th>Status</th>
+                                <th class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in itensOrcamento)
+                            {
+                                var badgeCor = item.Status switch
+                                {
+                                    "Pago" => "bg-success",
+                                    "Aprovado" => "bg-primary",
+                                    _ => "bg-warning text-dark"
+                                };
+                                <tr>
+                                    <td>
+                                        <strong>@item.Procedimento</strong>
+                                        @if (!string.IsNullOrWhiteSpace(item.DenteRegiao))
+                                        {
+                                            <span class="text-muted">(@item.DenteRegiao)</span>
+                                        }
+                                    </td>
+                                    <td class="text-nowrap fw-semibold">R$ @item.Valor.ToString("N2")</td>
+                                    <td><span class="badge @badgeCor">@item.Status</span></td>
+                                    <td class="text-end text-nowrap">
+                                        @if (item.Status != "Aprovado" && item.Status != "Pago")
+                                        {
+                                            <form asp-controller="ClinicaExtras" asp-action="AlterarStatusOrcamento" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                <input type="hidden" name="status" value="Aprovado" />
+                                                <button class="btn btn-sm btn-outline-primary py-0 px-1" title="Marcar como Aprovado"><i class="bi bi-hand-thumbs-up"></i></button>
+                                            </form>
+                                        }
+                                        @if (item.Status != "Pago")
+                                        {
+                                            <form asp-controller="ClinicaExtras" asp-action="AlterarStatusOrcamento" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="consultaId" value="@Model.Id" />
+                                                <input type="hidden" name="status" value="Pago" />
+                                                <button class="btn btn-sm btn-outline-success py-0 px-1" title="Marcar como Pago"><i class="bi bi-currency-dollar"></i></button>
+                                            </form>
+                                        }
+                                        <form asp-controller="ClinicaExtras" asp-action="ExcluirOrcamento" method="post" class="d-inline" onsubmit="return confirm('Remover item do orçamento?');">
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <input type="hidden" name="consultaId" value="@Model.Id" />
+                                            <button class="btn btn-sm btn-outline-danger py-0 px-1"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top small mt-auto">
+                <span>Total do Plano: <strong class="fs-6" style="color:#0b4f5c;">R$ @totalOrcamento.ToString("N2")</strong></span>
+                <span class="text-success fw-semibold">Recebido: R$ @totalPago.ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PROTOCOLO DE EMERGÊNCIAS MÉDICAS EM ODONTOLOGIA / SAMU 192 -->
+<div class="modal fade" id="modalEmergencia" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-octagon-fill me-2"></i>Protocolo Rápido de Emergências Médicas — SAMU 192</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small">
+                <!-- CHECKLIST DE LIGAÇÃO SAMU -->
+                <div class="alert alert-danger mb-3">
+                    <div class="fw-bold fs-6 mb-1"><i class="bi bi-telephone-fill me-1"></i> Checklist para Acionar o SAMU (192)</div>
+                    <div><strong>Local / Endereço:</strong> @(clinica?.NomeClinica ?? "OdontoCare") — @(clinica?.Endereco ?? "Informar endereço")</div>
+                    <div><strong>Telefone de retorno:</strong> @(clinica?.Telefone ?? "—")</div>
+                    <div><strong>Paciente:</strong> @Model.Paciente?.Nome (@Model.Paciente?.Idade anos) · <strong>ASA:</strong> @(Model.ClassificacaoAsa ?? "N/I") · <strong>Alertas:</strong> @(Model.Paciente?.AnamneseAlertas ?? "Nenhum")</div>
+                    <div><strong>Sinais atuais:</strong> PA @(Model.PressaoArterial ?? "—") · FC @(Model.FrequenciaCardiaca?.ToString() ?? "—") bpm · SpO₂ @(Model.SaturacaoO2?.ToString() ?? "—")% · Glicemia @(Model.Glicemia?.ToString() ?? "—") mg/dL</div>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">1. Lipotimia / Síncope Vasovagal</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li>Interromper procedimento e remover materiais da boca.</li>
+                                <li><strong>Posição de Trendelenburg</strong> (supina, pernas elevadas ~15°).</li>
+                                <li>Afrouxar roupas, liberar vias aéreas e monitorar sinais vitais.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">2. Hiperventilação</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li>Acalmar o paciente em posição ereta/confortável.</li>
+                                <li>Reinalação de CO₂ (mãos em concha sobre nariz e boca).</li>
+                                <li><strong>NÃO administrar oxigênio suplementar.</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">3. Hipoglicemia (&lt; 70 mg/dL)</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li><strong>Consciente:</strong> carboidrato oral rápido (suco, água com açúcar, gel de glicose).</li>
+                                <li><strong>Inconsciente:</strong> NÃO ofertar nada via oral; acionar 192 / glucagon IM ou glicose EV.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">4. Obstrução de Vias Aéreas (OVACE)</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li>Parcial com tosse eficaz: estimular tosse e observar.</li>
+                                <li>Grave (consciente): <strong>Manobra de Heimlich</strong> (compressões abdominais).</li>
+                                <li>Se perder consciência: iniciar RCP e acionar 192.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">5. Angina Pectoris / Suspeita de IAM</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li>Interromper atendimento; posição semi-sentada confortável.</li>
+                                <li>Oxigênio suplementar e monitoramento contínuo.</li>
+                                <li>Se dor não ceder / suspeita de IAM: acionar <strong>SAMU 192</strong> imediatamente (avaliar AAS conforme protocolo).</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 h-100">
+                            <strong class="text-danger">6. PCR & Uso do DEA</strong>
+                            <ul class="mb-0 ps-3 mt-1">
+                                <li>Acionar 192, pedir DEA e iniciar compressões torácicas imediatas.</li>
+                                <li>Aplicar pás adesivas e <strong>afastar todos</strong> durante análise e choque.</li>
+                                <li>Ritmos chocáveis: FV / TV sem pulso (Assistolia: manter RCP, não chocável).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar Protocolo</button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,50 @@
+@model Consultorio
+@{
+    ViewData["Title"] = "Administração — Dados do Consultório";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <h4 class="fw-bold mb-1" style="color:#0b4f5c;"><i class="bi bi-building me-2"></i>Dados do Consultório</h4>
+            <p class="text-muted small mb-4">Essas informações aparecem no cabeçalho dos documentos clínicos (receitas, atestados, exames) e nas respostas do Assistente Virtual (RNF006).</p>
+
+            <form asp-action="Consultorio" method="post" class="row g-3">
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <div class="col-md-8">
+                    <label class="form-label small fw-semibold">Nome da Clínica *</label>
+                    <input name="nomeClinica" value="@Model.NomeClinica" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">CNPJ *</label>
+                    <input name="cnpj" value="@Model.Cnpj" class="form-control" placeholder="00.000.000/0001-00" required />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Endereço Completo *</label>
+                    <input name="endereco" value="@Model.Endereco" class="form-control" required />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Telefone *</label>
+                    <input name="telefone" value="@Model.Telefone" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">E-mail</label>
+                    <input type="email" name="email" value="@Model.Email" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Horário de Funcionamento</label>
+                    <input name="horarioFuncionamento" value="@Model.HorarioFuncionamento" class="form-control" placeholder="Seg a Sex, 08h às 18h" />
+                </div>
+
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-odonto fw-semibold px-4">
+                        <i class="bi bi-save me-1"></i> Salvar Dados do Consultório
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

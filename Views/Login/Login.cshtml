@@ -1,47 +1,104 @@
-@model TCC.Models.Usuario
+@{
+    ViewData["Title"] = "Acesso ao Sistema";
+    var convenios = ViewBag.Convenios as List<Convenio> ?? new();
+}
 
-<div class="container-login" align="center">
-    <div class="row">
-        <br />
-        <h2 class="fw-bold mb-2 text-uppercase">Entrar no sistema</h2>
-        <p class="text-white-50 mb-5">Por favor entre com seu E-mail e sua senha!</p>
-    </div>
+<div class="row justify-content-center align-items-center" style="min-height: 88vh;">
+    <div class="col-md-6 col-lg-5">
+        <div class="card p-4 shadow">
+            <div class="text-center mb-3">
+                <div class="display-5 text-info"><i class="bi bi-heart-pulse-fill"></i></div>
+                <h3 class="fw-bold mb-0" style="color:#0b4f5c;">OdontoCare</h3>
+                <p class="text-muted small">Sistema Integrado de Gestão Odontológica</p>
+            </div>
 
-    @if (ViewBag.Erro != null)
-    {
-        <div class="alert alert-danger" role="alert">@ViewBag.Erro</div>
-    }
+            <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabEntrar" type="button">Entrar</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabCadastro" type="button">Sou Paciente Novo</button>
+                </li>
+            </ul>
 
-    <div class="row">
-        <section id="loginForm">
-            @using (Html.BeginForm("Login", "Login", new { ReturnUrl = ViewBag.ReturnUrl }, FormMethod.Post, true, new { @class = "form-horizontal", role = "form" }))
-            {
-                @Html.ValidationSummary(true, "", new { @class = "text-danger" })
-                <div class="form-group form-outline form-white mb-4">
-                    @Html.TextBoxFor(a => a.EMAIL, new { @class = "form-control form-control-lg", placeholder = "Email" })
-                    @Html.ValidationMessageFor(a => a.EMAIL, "", new { @class = "text-danger" })
-                </div>
-                <div class="form-group form-outline form-white mb-4">
-                    @Html.PasswordFor(a => a.SENHA, new { @class = "form-control form-control-lg", placeholder = "Senha" })
-                    @Html.ValidationMessageFor(a => a.SENHA, "", new { @class = "text-danger" })
-                </div>
-                <div class="form-group form-outline form-white mb-4">
-                    <select class="form-control form-control-lg" id="TIPO_USUARIO" name="TIPO_USUARIO">
-                        <option value="1">Recepcionista</option>
-                        <option value="2">Médico</option>
-                        <option value="3">Administrador</option>
-                    </select>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="tabEntrar">
+                    <form asp-controller="Login" asp-action="Login" method="post">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Usuário ou E-mail</label>
+                            <input type="text" name="usuario" class="form-control" placeholder="ex: emanuelle ou admin" required />
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold">Senha</label>
+                            <input type="password" name="senha" class="form-control" placeholder="••••••••" required />
+                        </div>
+                        <button type="submit" class="btn btn-odonto w-100 fw-semibold">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Acessar
+                        </button>
+                    </form>
+
+                    <hr class="my-3" />
+                    <div class="small text-muted">
+                        <strong>Acessos prontos:</strong><br />
+                        Admin: <code>admin</code> / <code>ufrj123</code><br />
+                        Dentista: <code>dr.carlosantonio</code> / <code>123</code><br />
+                        Secretaria: <code>secretaria</code> / <code>balcao123</code><br />
+                        Paciente: <code>emanuelle</code> / <code>paciente123</code>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <input type="submit" class="btn btn-success" value="Entrar" />
+                <div class="tab-pane fade" id="tabCadastro">
+                    <form asp-controller="Login" asp-action="RegistrarPaciente" method="post" class="row g-2">
+                        <div class="col-12">
+                            <input name="nome" class="form-control form-control-sm" placeholder="Nome completo *" required />
+                        </div>
+                        <div class="col-6">
+                            <input name="login" class="form-control form-control-sm" placeholder="Usuário de login *" required />
+                        </div>
+                        <div class="col-6">
+                            <input type="password" name="senha" class="form-control form-control-sm" placeholder="Senha *" required />
+                        </div>
+                        <div class="col-6">
+                            <input name="cpf" class="form-control form-control-sm" placeholder="CPF *" required />
+                        </div>
+                        <div class="col-6">
+                            <input name="rg" class="form-control form-control-sm" placeholder="RG *" required />
+                        </div>
+                        <div class="col-6">
+                            <input name="telefone" class="form-control form-control-sm" placeholder="Telefone *" required />
+                        </div>
+                        <div class="col-6">
+                            <input type="email" name="email" class="form-control form-control-sm" placeholder="E-mail" />
+                        </div>
+                        <div class="col-6">
+                            <label class="small text-muted">Nascimento *</label>
+                            <input type="date" name="dataNascimento" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="small text-muted">Sexo biológico *</label>
+                            <select name="sexoBiologico" class="form-select form-select-sm" required>
+                                <option value="Feminino">Feminino</option>
+                                <option value="Masculino">Masculino</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <input name="nacionalidade" class="form-control form-control-sm" value="Brasileira" placeholder="Nacionalidade *" required />
+                        </div>
+                        <div class="col-6">
+                            <select name="convenioId" class="form-select form-select-sm">
+                                <option value="">Convênio (opcional)</option>
+                                @foreach (var c in convenios)
+                                {
+                                    <option value="@c.Id">@c.NomeFantasia</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <button type="submit" class="btn btn-odonto w-100 btn-sm fw-semibold">Criar Minha Conta</button>
+                        </div>
+                    </form>
                 </div>
-            }
-        </section>
+            </div>
+        </div>
     </div>
 </div>
-
-@section scripts {
-    <script src="~/Scripts/jquery.validate.min.js"></script>
-    <script src="~/Scripts/jquery.validate.unobtrusive.min.js"></script>
-}

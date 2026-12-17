@@ -1,0 +1,83 @@
+@model List<Sala>
+@{
+    ViewData["Title"] = "Limpeza de Salas";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-stars me-2"></i>Controle de Limpeza e Esterilização de Salas</h3>
+        <span class="text-muted small">Gestão em tempo real das salas clínicas pela secretaria (RNF021)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNovaSala">
+        <i class="bi bi-plus-circle me-1"></i> Nova Sala
+    </button>
+</div>
+
+<div class="row g-4">
+    @foreach (var s in Model)
+    {
+        var corBadge = s.StatusLimpeza switch
+        {
+            "Limpa" => "bg-success",
+            "Em Limpeza" => "bg-info text-dark",
+            _ => "bg-warning text-dark"
+        };
+
+        <div class="col-md-4">
+            <div class="card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="fw-bold mb-0">@s.Nome</h5>
+                    <span class="badge @corBadge">@s.StatusLimpeza</span>
+                </div>
+                <div class="small text-muted mb-3">
+                    Última higienização: <strong>@(s.UltimaLimpeza?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca registrada")</strong>
+                </div>
+
+                <form asp-action="AtualizarLimpeza" method="post" class="mt-auto">
+                    <input type="hidden" name="id" value="@s.Id" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select name="statusLimpeza" class="form-select form-select-sm">
+                            <option value="Limpa" selected="@(s.StatusLimpeza == "Limpa")">Limpa / Liberada</option>
+                            <option value="Aguardando Limpeza" selected="@(s.StatusLimpeza == "Aguardando Limpeza")">Aguardando Limpeza</option>
+                            <option value="Em Limpeza" selected="@(s.StatusLimpeza == "Em Limpeza")">Em Limpeza / Esterilização</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Observação</label>
+                        <input name="observacao" value="@s.Observacao" class="form-control form-control-sm" placeholder="ex: Esterilizar autoclave" />
+                    </div>
+                    <button type="submit" class="btn btn-odonto btn-sm w-100 fw-semibold">Atualizar Status</button>
+                </form>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- MODAL NOVA SALA -->
+<div class="modal fade" id="modalNovaSala" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="CriarSala" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" style="color:#0b4f5c;">Cadastrar Nova Sala</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nome da Sala *</label>
+                        <input name="nome" class="form-control" placeholder="ex: Consultório 03" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Observação</label>
+                        <input name="observacao" class="form-control" placeholder="Opcional" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Sala</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

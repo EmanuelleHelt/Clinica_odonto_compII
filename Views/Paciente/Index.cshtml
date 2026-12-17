@@ -1,0 +1,315 @@
+@{
+    ViewData["Title"] = "Meu Portal";
+    var paciente = (Paciente)ViewBag.Paciente;
+    var consultorio = ViewBag.Consultorio as Consultorio;
+    var consultas = ViewBag.Consultas as List<Consulta> ?? new();
+    var receitas = ViewBag.Receitas as List<Receituario> ?? new();
+    var atestados = ViewBag.Atestados as List<Atestado> ?? new();
+    var exames = ViewBag.Exames as List<PedidoExame> ?? new();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;">Olá, @paciente.Nome</h3>
+        <span class="text-muted small">
+            Convênio: <strong>@(paciente.Convenio?.NomeFantasia ?? "Particular")</strong> ·
+            Status: <span class="badge bg-info text-dark">@paciente.StatusAtendimento</span>
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-info fw-semibold" onclick="abrirChat()">
+            <i class="bi bi-robot me-1"></i> Assistente Virtual
+        </button>
+        <a asp-action="Agendar" class="btn btn-odonto fw-semibold">
+            <i class="bi bi-calendar-plus me-1"></i> Marcar Consulta
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- MINHAS CONSULTAS -->
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-calendar2-check me-2"></i>Minhas Consultas</h5>
+            @if (!consultas.Any())
+            {
+                <p class="text-muted small">Você ainda não possui consultas registradas. Use o botão acima ou o Assistente Virtual para agendar.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Procedimento</th>
+                                <th>Profissional</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in consultas)
+                            {
+                                <tr>
+                                    <td class="fw-semibold text-nowrap">
+                                        @c.Data.ToString("dd/MM/yyyy")<br />
+                                        <span class="text-muted">@c.Horario</span>
+                                    </td>
+                                    <td>
+                                        @c.Procedimento
+                                        @if (c.EhRetorno)
+                                        {
+                                            <span class="badge bg-secondary ms-1">Retorno</span>
+                                        }
+                                        @if (c.LembreteEnviado)
+                                        {
+                                            <div class="text-success" style="font-size:.75rem;"><i class="bi bi-bell-fill"></i> Lembrete enviado</div>
+                                        }
+                                    </td>
+                                    <td>@c.Medico?.Nome</td>
+                                    <td>
+                                        @if (c.Finalizada)
+                                        {
+                                            <span class="badge bg-success">Finalizada</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">Agendada</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (!c.Finalizada)
+                                        {
+                                            <form asp-action="CancelarConsulta" method="post" onsubmit="return confirm('Deseja cancelar esta consulta?');">
+                                                <input type="hidden" name="id" value="@c.Id" />
+                                                <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Cancelar">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- MEUS DOCUMENTOS (SOMENTE LEITURA - RNF019 / RNF022) -->
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-file-earmark-medical me-2"></i>Meus Documentos</h5>
+
+            <ul class="nav nav-tabs nav-fill small mb-3" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabRec">Receitas (@receitas.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAt">Atestados (@atestados.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabEx">Exames (@exames.Count)</button></li>
+            </ul>
+
+            <div class="tab-content small">
+                <div class="tab-pane fade show active" id="tabRec">
+                    @if (!receitas.Any())
+                    {
+                        <p class="text-muted">Nenhuma receita enviada ao seu histórico ainda.</p>
+                    }
+                    @foreach (var r in receitas)
+                    {
+                        <div class="border rounded p-2 mb-2 bg-light">
+                            <div class="d-flex justify-content-between">
+                                <strong>@r.MedicamentoDose</strong>
+                                <span class="text-muted">@r.DataCriacao.ToString("dd/MM/yyyy")</span>
+                            </div>
+                            <div>Qtd: @r.Quantidade · @r.PosologiaTempo</div>
+                            <div class="text-muted mt-1">
+                                @r.Medico?.Nome (@r.Medico?.Cro) @(string.IsNullOrEmpty(r.CidCodigo) ? "" : $"· CID: {r.CidCodigo}")
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="tab-pane fade" id="tabAt">
+                    @if (!atestados.Any())
+                    {
+                        <p class="text-muted">Nenhum atestado emitido.</p>
+                    }
+                    @foreach (var a in atestados)
+                    {
+                        <div class="border rounded p-2 mb-2 bg-light">
+                            <div class="d-flex justify-content-between">
+                                <strong>Afastamento: @a.Dias dia(s)</strong>
+                                <span class="text-muted">@a.DataCriacao.ToString("dd/MM/yyyy")</span>
+                            </div>
+                            <div>@a.Motivo</div>
+                            <div class="text-muted mt-1">
+                                @a.Medico?.Nome (@a.Medico?.Cro) @(string.IsNullOrEmpty(a.CidCodigo) ? "" : $"· CID: {a.CidCodigo}")
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="tab-pane fade" id="tabEx">
+                    @if (!exames.Any())
+                    {
+                        <p class="text-muted">Nenhum pedido de exame emitido.</p>
+                    }
+                    @foreach (var e in exames)
+                    {
+                        <div class="border rounded p-2 mb-2 bg-light">
+                            <div class="d-flex justify-content-between">
+                                <strong>@e.TipoExame</strong>
+                                <span class="text-muted">@e.DataCriacao.ToString("dd/MM/yyyy")</span>
+                            </div>
+                            <div>@e.MotivoSolicitacao @(string.IsNullOrEmpty(e.Localizacao) ? "" : $"— Região: {e.Localizacao}")</div>
+                            <div class="text-muted mt-1">
+                                @e.Medico?.Nome (@e.Medico?.Cro) @(string.IsNullOrEmpty(e.CidCodigo) ? "" : $"· CID: {e.CidCodigo}")
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="mt-auto pt-3 border-top small text-muted">
+                <i class="bi bi-lock-fill me-1"></i> Documentos clínicos são protegidos contra alterações.
+                @if (consultorio != null)
+                {
+                    <div class="mt-1"><i class="bi bi-geo-alt"></i> @consultorio.Endereco · @consultorio.Telefone</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- WIDGET FLUTUANTE DO ASSISTENTE VIRTUAL -->
+<button id="btnChatFloat" onclick="abrirChat()" class="btn btn-odonto rounded-circle shadow-lg position-fixed d-flex align-items-center justify-content-center"
+        style="bottom:24px; right:24px; width:60px; height:60px; z-index:1050;" title="Assistente Virtual">
+    <i class="bi bi-robot fs-3"></i>
+</button>
+
+<div id="chatBox" class="card shadow-lg position-fixed d-none"
+     style="bottom:96px; right:24px; width:360px; max-width:92vw; z-index:1050; overflow:hidden;">
+    <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background:#0b4f5c;">
+        <div>
+            <i class="bi bi-robot me-2"></i><strong>Assistente OdontoCare</strong>
+            <div style="font-size:.72rem; opacity:.85;">Online · Marcação e dúvidas</div>
+        </div>
+        <button class="btn btn-sm btn-outline-light border-0" onclick="fecharChat()"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <div id="chatMensagens" class="p-3 bg-light" style="height:320px; overflow-y:auto; font-size:.88rem;"></div>
+
+    <div class="p-2 bg-white border-top d-flex gap-2">
+        <input id="chatInput" type="text" class="form-control form-control-sm" placeholder="Digite sua dúvida ou sintoma..."
+               onkeydown="if(event.key==='Enter') enviarMensagem()" />
+        <button class="btn btn-odonto btn-sm" onclick="enviarMensagem()"><i class="bi bi-send"></i></button>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let chatIniciado = false;
+
+    function abrirChat() {
+        document.getElementById('chatBox').classList.remove('d-none');
+        if (!chatIniciado) {
+            chatIniciado = true;
+            enviarMensagem('oi', true);
+        }
+        document.getElementById('chatInput').focus();
+    }
+
+    function fecharChat() {
+        document.getElementById('chatBox').classList.add('d-none');
+    }
+
+    function adicionarBolha(texto, ehUsuario) {
+        const area = document.getElementById('chatMensagens');
+        const wrap = document.createElement('div');
+        wrap.className = 'mb-2 d-flex ' + (ehUsuario ? 'justify-content-end' : 'justify-content-start');
+
+        const bolha = document.createElement('div');
+        bolha.className = 'p-2 rounded-3 ' + (ehUsuario ? 'text-white' : 'bg-white border');
+        if (ehUsuario) bolha.style.background = '#0b4f5c';
+        bolha.style.maxWidth = '85%';
+        bolha.style.whiteSpace = 'pre-line';
+        bolha.textContent = texto;
+
+        wrap.appendChild(bolha);
+        area.appendChild(wrap);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    async function enviarMensagem(textoForcado = null, ocultarUsuario = false) {
+        const input = document.getElementById('chatInput');
+        const texto = textoForcado !== null ? textoForcado : input.value.trim();
+        if (!texto) return;
+
+        if (!ocultarUsuario) adicionarBolha(texto, true);
+        if (textoForcado === null) input.value = '';
+
+        const res = await fetch('/Assistente/Mensagem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texto })
+        });
+        const data = await res.json();
+        adicionarBolha(data.resposta, false);
+
+        const area = document.getElementById('chatMensagens');
+
+        if (data.slots && data.slots.length > 0) {
+            const boxSlots = document.createElement('div');
+            boxSlots.className = 'd-flex flex-wrap gap-1 mb-2';
+            data.slots.forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-sm btn-success py-1 px-2';
+                btn.style.fontSize = '.78rem';
+                btn.textContent = `📅 ${s.dataTexto} às ${s.horario}`;
+                btn.onclick = () => confirmarSlot(s, btn);
+                boxSlots.appendChild(btn);
+            });
+            area.appendChild(boxSlots);
+        }
+
+        if (data.sugestoes && data.sugestoes.length > 0) {
+            const boxSug = document.createElement('div');
+            boxSug.className = 'd-flex flex-wrap gap-1 mb-2';
+            data.sugestoes.forEach(sug => {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-sm btn-outline-secondary py-0 px-2';
+                btn.style.fontSize = '.75rem';
+                btn.textContent = sug;
+                btn.onclick = () => enviarMensagem(sug);
+                boxSug.appendChild(btn);
+            });
+            area.appendChild(boxSug);
+        }
+
+        area.scrollTop = area.scrollHeight;
+    }
+
+    async function confirmarSlot(slot, botao) {
+        botao.disabled = true;
+        adicionarBolha(`Confirmar ${slot.dataTexto} às ${slot.horario}`, true);
+
+        const res = await fetch('/Assistente/AgendarRapido', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                medicoId: slot.medicoId,
+                dataIso: slot.dataIso,
+                horario: slot.horario,
+                procedimento: slot.procedimento
+            })
+        });
+        const data = await res.json();
+        adicionarBolha(data.mensagem, false);
+
+        if (data.sucesso) {
+            setTimeout(() => location.reload(), 1600);
+        }
+    }
+</script>
+}

@@ -1,0 +1,173 @@
+@model Paciente
+@{
+    bool ehEdicao = Model.Id > 0;
+    ViewData["Title"] = ehEdicao ? $"Editar — {Model.Nome}" : "Novo Paciente";
+    var convenios = ViewBag.Convenios as List<Convenio> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0" style="color:#0b4f5c;">
+        <i class="bi bi-person-vcard me-2"></i>@(ehEdicao ? $"Editar Ficha — {Model.Nome}" : "Cadastrar Novo Paciente")
+    </h4>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Voltar</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <form asp-action="SalvarPaciente" method="post" class="row g-3">
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <div class="col-md-8">
+                    <label class="form-label small fw-semibold">Nome Completo *</label>
+                    <input name="nome" value="@Model.Nome" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Data de Nascimento *</label>
+                    <input type="date" name="dataNascimento" value="@Model.DataNascimento.ToString("yyyy-MM-dd")" class="form-control" required />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">CPF *</label>
+                    <input name="cpf" value="@Model.Cpf" class="form-control" placeholder="000.000.000-00" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">RG *</label>
+                    <input name="rg" value="@Model.Rg" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Sexo Biológico *</label>
+                    <select name="sexoBiologico" class="form-select" required>
+                        <option value="Feminino" selected="@(Model.SexoBiologico == "Feminino")">Feminino</option>
+                        <option value="Masculino" selected="@(Model.SexoBiologico == "Masculino")">Masculino</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Telefone *</label>
+                    <input name="telefone" value="@Model.Telefone" class="form-control" placeholder="(21) 99999-9999" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">E-mail</label>
+                    <input type="email" name="email" value="@Model.Email" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Nacionalidade *</label>
+                    <input name="nacionalidade" value="@Model.Nacionalidade" class="form-control" required />
+                </div>
+
+                <hr class="my-2" />
+                <div class="col-12"><strong class="small text-muted">Dados Clínicos Opcionais (RNF005)</strong></div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Tipo Sanguíneo</label>
+                    <select name="tipoSanguineo" class="form-select">
+                        <option value="">Não informado</option>
+                        @foreach (var s in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" })
+                        {
+                            <option value="@s" selected="@(Model.TipoSanguineo == s)">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Peso (kg)</label>
+                    <input name="peso" value="@Model.Peso" class="form-control" placeholder="ex: 62" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Altura (m)</label>
+                    <input name="altura" value="@Model.Altura" class="form-control" placeholder="ex: 1.65" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Convênio</label>
+                    <select name="convenioId" class="form-select">
+                        <option value="">Particular</option>
+                        @foreach (var c in convenios)
+                        {
+                            <option value="@c.Id" selected="@(Model.ConvenioId == c.Id)">@(c.NomeFantasia ?? c.Nome)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Status na Recepção</label>
+                    <input name="statusAtendimento" value="@Model.StatusAtendimento" class="form-control" placeholder="ex: Na sala de espera" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Login Portal (opcional)</label>
+                    <input name="loginUsuario" value="@Model.Usuario?.Login" class="form-control" placeholder="ex: mariana" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Senha Portal</label>
+                    <input type="text" name="senhaUsuario" value="@Model.Usuario?.Senha" class="form-control" placeholder="123456" />
+                </div>
+
+                @{
+                    var alertasAtuais = (Model.AnamneseAlertas ?? "")
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => x.Trim())
+                        .ToHashSet();
+                    var opcoesAnamnese = new[]
+                    {
+                        "Alergia a Anestésico",
+                        "Alergia a Penicilina / Antibiótico",
+                        "Alergia a Látex",
+                        "Hipertensão",
+                        "Diabetes",
+                        "Uso de Anticoagulante",
+                        "Gestante",
+                        "Cardiopatia"
+                    };
+                }
+                <hr class="my-2" />
+                <div class="col-12">
+                    <strong class="small text-danger"><i class="bi bi-exclamation-octagon-fill me-1"></i>Anamnese & Alertas Clínicos (aparece em destaque para o Dentista)</strong>
+                </div>
+                <div class="col-12">
+                    <div class="row g-2">
+                        @foreach (var item in opcoesAnamnese)
+                        {
+                            <div class="col-md-4 col-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="anamneseAlertas" value="@item" id="an_@item.GetHashCode()" checked="@alertasAtuais.Contains(item)" />
+                                    <label class="form-check-label small" for="an_@item.GetHashCode()">@item</label>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Outras Alergias / Observações Médicas</label>
+                    <input name="alergiasObs" value="@Model.AlergiasObs" class="form-control form-control-sm" placeholder="ex: Alergia a dipirona, toma Losartana 50mg..." />
+                </div>
+
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-odonto fw-semibold px-4">
+                        <i class="bi bi-save me-1"></i> @(ehEdicao ? "Salvar Alterações" : "Cadastrar Paciente")
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-3" style="color:#0b4f5c;"><i class="bi bi-clipboard2-pulse me-2"></i>Histórico de Peso</h6>
+            @if (!ehEdicao || !Model.HistoricoPesos.Any())
+            {
+                <p class="small text-muted">Sempre que o peso do paciente for preenchido ou alterado, o sistema registra automaticamente a evolução aqui.</p>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush small">
+                    @foreach (var h in Model.HistoricoPesos)
+                    {
+                        <li class="list-group-item d-flex justify-content-between px-0">
+                            <strong>@h.Peso kg</strong>
+                            <span class="text-muted">@h.DataEdicao.ToString("dd/MM/yyyy HH:mm")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

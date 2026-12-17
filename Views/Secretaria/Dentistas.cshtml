@@ -1,0 +1,145 @@
+@model List<Medico>
+@{
+    ViewData["Title"] = "Recepção — Dentistas";
+    string pesquisa = ViewBag.Pesquisa ?? "";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-person-vcard me-2"></i>Corpo Clínico (Dentistas)</h3>
+        <span class="text-muted small">Cadastro com CRO, CPF, Especialidade e acesso ao sistema (RNF002)</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" onclick="abrirNovoDentista()">
+        <i class="bi bi-plus-circle me-1"></i> Novo Dentista
+    </button>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-2">
+        <div class="col-md-9">
+            <input name="pesquisa" value="@pesquisa" class="form-control" placeholder="Buscar por nome, CRO ou especialidade..." />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-odonto flex-fill">Buscar</button>
+            @if (!string.IsNullOrEmpty(pesquisa))
+            {
+                <a asp-action="Dentistas" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Nome</th>
+                    <th>CRO</th>
+                    <th>Especialidade</th>
+                    <th>CPF</th>
+                    <th>Login</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td><strong>@m.Nome</strong></td>
+                        <td><span class="badge bg-info text-dark">@m.Cro</span></td>
+                        <td>@m.Especialidade</td>
+                        <td>@m.Cpf</td>
+                        <td><code>@m.Usuario?.Login</code></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    data-id="@m.Id"
+                                    data-nome="@m.Nome"
+                                    data-cro="@m.Cro"
+                                    data-cpf="@m.Cpf"
+                                    data-esp="@m.Especialidade"
+                                    data-login="@(m.Usuario?.Login ?? "")"
+                                    data-senha="@(m.Usuario?.Senha ?? "")"
+                                    onclick="abrirEditarDentista(this)">
+                                <i class="bi bi-pencil-square"></i> Editar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL DENTISTA -->
+<div class="modal fade" id="modalDentista" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SalvarDentista" method="post">
+                <input type="hidden" id="dId" name="id" value="0" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="modalDentistaTitulo" style="color:#0b4f5c;">Novo Dentista</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Nome Completo *</label>
+                        <input id="dNome" name="nome" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">CRO *</label>
+                        <input id="dCro" name="cro" class="form-control" placeholder="CRO-RJ 12345" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">CPF *</label>
+                        <input id="dCpf" name="cpf" class="form-control" placeholder="000.000.000-00" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Especialidade *</label>
+                        <input id="dEsp" name="especialidade" class="form-control" placeholder="ex: Endodontia" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Login *</label>
+                        <input id="dLogin" name="login" class="form-control" placeholder="ex: dra.emanuelle" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Senha *</label>
+                        <input id="dSenha" name="senha" class="form-control" placeholder="123" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Dentista</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function abrirNovoDentista() {
+        document.getElementById('modalDentistaTitulo').textContent = 'Novo Dentista';
+        document.getElementById('dId').value = '0';
+        document.getElementById('dNome').value = '';
+        document.getElementById('dCro').value = '';
+        document.getElementById('dCpf').value = '';
+        document.getElementById('dEsp').value = '';
+        document.getElementById('dLogin').value = '';
+        document.getElementById('dSenha').value = '';
+        new bootstrap.Modal(document.getElementById('modalDentista')).show();
+    }
+
+    function abrirEditarDentista(btn) {
+        document.getElementById('modalDentistaTitulo').textContent = 'Editar Dentista';
+        document.getElementById('dId').value = btn.dataset.id;
+        document.getElementById('dNome').value = btn.dataset.nome;
+        document.getElementById('dCro').value = btn.dataset.cro;
+        document.getElementById('dCpf').value = btn.dataset.cpf;
+        document.getElementById('dEsp').value = btn.dataset.esp;
+        document.getElementById('dLogin').value = btn.dataset.login;
+        document.getElementById('dSenha').value = btn.dataset.senha;
+        new bootstrap.Modal(document.getElementById('modalDentista')).show();
+    }
+</script>
+}

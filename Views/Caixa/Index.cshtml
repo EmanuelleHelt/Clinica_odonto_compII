@@ -1,0 +1,176 @@
+@model List<Consulta>
+@{
+    ViewData["Title"] = "Secretaria — Caixa & Cobranças";
+    var itensPorConsulta = ViewBag.ItensPorConsulta as Dictionary<int, List<ItemOrcamento>> ?? new();
+    string filtro = ViewBag.Filtro ?? "todas";
+    decimal totalRecebido = ViewBag.TotalRecebido ?? 0m;
+    decimal totalAReceber = ViewBag.TotalAReceber ?? 0m;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-cash-stack me-2"></i>Caixa & Aprovação de Orçamentos</h3>
+        <span class="text-muted small">Aprovação e recebimento liberados automaticamente após o dentista finalizar a consulta</span>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a asp-action="Index" asp-route-filtro="todas" class="btn @(filtro == "todas" ? "btn-odonto" : "btn-outline-secondary")">Todos</a>
+        <a asp-action="Index" asp-route-filtro="finalizadas" class="btn @(filtro == "finalizadas" ? "btn-odonto" : "btn-outline-secondary")">Liberados (Finalizadas)</a>
+        <a asp-action="Index" asp-route-filtro="andamento" class="btn @(filtro == "andamento" ? "btn-odonto" : "btn-outline-secondary")">Em Atendimento</a>
+    </div>
+</div>
+
+<!-- RESUMO DO CAIXA -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card p-3 border-start border-4 border-success">
+            <div class="small text-muted">Total Recebido (Líquido)</div>
+            <div class="fs-4 fw-bold text-success">R$ @totalRecebido.ToString("N2")</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card p-3 border-start border-4 border-warning">
+            <div class="small text-muted">Saldo Pendente / A Receber</div>
+            <div class="fs-4 fw-bold text-warning">R$ @totalAReceber.ToString("N2")</div>
+        </div>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card p-5 text-center text-muted">
+        <i class="bi bi-receipt fs-1 mb-2"></i>
+        <p class="mb-0">Nenhum orçamento lançado pelos dentistas até o momento.</p>
+    </div>
+}
+else
+{
+    @foreach (var c in Model)
+    {
+        var itens = itensPorConsulta.ContainsKey(c.Id) ? itensPorConsulta[c.Id] : new List<ItemOrcamento>();
+        var subtotal = itens.Sum(i => i.Valor);
+        var descPerc = c.DescontoPercentual;
+        var descontoVal = Math.Round(subtotal * (descPerc / 100m), 2);
+        var totalLiquido = Math.Max(0, subtotal - descontoVal);
+        var pagoLiquido = Math.Round(itens.Where(i => i.Status == "Pago").Sum(i => i.Valor) * (1m - (descPerc / 100m)), 2);
+        bool tudoPago = itens.Any() && itens.All(i => i.Status == "Pago");
+
+        <div class="card p-4 mb-4 @(c.Finalizada ? "border-start border-4 border-info" : "border-start border-4 border-secondary opacity-75")">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h5 class="fw-bold mb-0" style="color:#0b4f5c;">@c.Paciente?.Nome</h5>
+                        @if (tudoPago)
+                        {
+                            <span class="badge bg-success"><i class="bi bi-check-all me-1"></i>Quitado</span>
+                        }
+                        else if (c.Finalizada)
+                        {
+                            <span class="badge bg-info text-dark"><i class="bi bi-unlock-fill me-1"></i>Consulta Finalizada — Liberado para Cobrança</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark"><i class="bi bi-lock-fill me-1"></i>Aguardando Dentista Finalizar a Consulta</span>
+                        }
+                    </div>
+                    <div class="small text-muted mt-1">
+                        @c.Data.ToString("dd/MM/yyyy") às @c.Horario · @c.Medico?.Nome (@c.Medico?.Cro) · @c.Procedimento
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="ClinicaExtras" asp-action="OrcamentoPdf" asp-route-consultaId="@c.Id" target="_blank"
+                       class="btn btn-sm btn-outline-secondary fw-semibold">
+                        <i class="bi bi-printer me-1"></i> Orçamento / Recibo PDF
+                    </a>
+                    @if (c.Finalizada && !tudoPago)
+                    {
+                        <form asp-action="QuitarConsulta" method="post" onsubmit="return confirm('Confirmar recebimento integral de R$ @totalLiquido.ToString("N2")?');">
+                            <input type="hidden" name="consultaId" value="@c.Id" />
+                            <button type="submit" class="btn btn-sm btn-success fw-semibold">
+                                <i class="bi bi-check2-all me-1"></i> Receber Tudo (R$ @totalLiquido.ToString("N2"))
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle small mb-2">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Procedimento</th>
+                            <th>Dente / Região</th>
+                            <th class="text-end">Valor Base</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Ações do Caixa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in itens)
+                        {
+                            var badgeCor = item.Status switch
+                            {
+                                "Pago" => "bg-success",
+                                "Aprovado" => "bg-primary",
+                                _ => "bg-warning text-dark"
+                            };
+                            <tr>
+                                <td><strong>@item.Procedimento</strong></td>
+                                <td>@(item.DenteRegiao ?? "—")</td>
+                                <td class="text-end text-nowrap">R$ @item.Valor.ToString("N2")</td>
+                                <td class="text-center"><span class="badge @badgeCor">@item.Status</span></td>
+                                <td class="text-end text-nowrap">
+                                    @if (!c.Finalizada)
+                                    {
+                                        <span class="text-muted"><i class="bi bi-lock-fill me-1"></i>Bloqueado até fim da consulta</span>
+                                    }
+                                    else
+                                    {
+                                        @if (item.Status == "Pendente")
+                                        {
+                                            <form asp-action="AlterarStatus" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="status" value="Aprovado" />
+                                                <button class="btn btn-sm btn-outline-primary py-0 px-2 me-1">
+                                                    <i class="bi bi-hand-thumbs-up me-1"></i>Aprovar
+                                                </button>
+                                            </form>
+                                        }
+                                        @if (item.Status != "Pago")
+                                        {
+                                            <form asp-action="AlterarStatus" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="status" value="Pago" />
+                                                <button class="btn btn-sm btn-success py-0 px-2">
+                                                    <i class="bi bi-currency-dollar me-1"></i>Já Pago
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Confirmado</span>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top small">
+                <div>
+                    Subtotal: <strong>R$ @subtotal.ToString("N2")</strong>
+                    @if (descPerc > 0)
+                    {
+                        <span class="text-primary ms-2">Desconto (@descPerc.ToString("0.##")%): <strong>- R$ @descontoVal.ToString("N2")</strong></span>
+                    }
+                </div>
+                <div>
+                    Total Líquido: <strong class="fs-6" style="color:#0b4f5c;">R$ @totalLiquido.ToString("N2")</strong>
+                    <span class="text-success ms-3">Pago: <strong>R$ @pagoLiquido.ToString("N2")</strong></span>
+                </div>
+            </div>
+        </div>
+    }
+}

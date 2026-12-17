@@ -1,0 +1,171 @@
+@model List<ProcedimentoTabela>
+@using System.Globalization
+@{
+    ViewData["Title"] = "Administração — Tabela de Preços & Descontos";
+    decimal teto = ViewBag.TetoDesconto ?? 15m;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0" style="color:#0b4f5c;"><i class="bi bi-tags-fill me-2"></i>Tabela de Preços & Política de Descontos</h3>
+        <span class="text-muted small">Os dentistas selecionam apenas procedimentos ativos desta tabela e respeitam o teto de desconto abaixo</span>
+    </div>
+    <button class="btn btn-odonto fw-semibold" onclick="abrirNovoProc()">
+        <i class="bi bi-plus-circle me-1"></i> Novo Procedimento
+    </button>
+</div>
+
+<!-- REGRA DE TETO DE DESCONTO -->
+<div class="card p-4 mb-4 border-start border-4 border-warning">
+    <form asp-action="AtualizarTetoDesconto" method="post" class="row g-3 align-items-end">
+        <div class="col-md-7">
+            <h6 class="fw-bold mb-1" style="color:#0b4f5c;"><i class="bi bi-percent me-1"></i>Teto Máximo de Desconto Permitido ao Dentista</h6>
+            <p class="small text-muted mb-0">
+                Qualquer tentativa de desconto acima desse limite na tela de consulta é bloqueada automaticamente pelo servidor.
+            </p>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Teto Máximo (%)</label>
+            <div class="input-group">
+                <input type="number" step="0.5" min="0" max="100" name="tetoDesconto"
+                       value="@teto.ToString("0.##", CultureInfo.InvariantCulture)" class="form-control fw-bold" required />
+                <span class="input-group-text">%</span>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-odonto w-100 fw-semibold">Salvar Teto</button>
+        </div>
+    </form>
+</div>
+
+<!-- TABELA DE PROCEDIMENTOS -->
+<div class="card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Procedimento</th>
+                    <th>Categoria</th>
+                    <th class="text-end">Valor Tabelado</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr class="@(!p.Ativo ? "table-secondary opacity-75" : "")">
+                        <td><strong>@p.Nome</strong></td>
+                        <td><span class="badge bg-info text-dark">@p.Categoria</span></td>
+                        <td class="text-end fw-bold text-nowrap">R$ @p.ValorBase.ToString("N2")</td>
+                        <td class="text-center">
+                            @if (p.Ativo)
+                            {
+                                <span class="badge bg-success">Ativo</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-dark">Inativo</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                    data-id="@p.Id"
+                                    data-nome="@p.Nome"
+                                    data-cat="@p.Categoria"
+                                    data-valor="@p.ValorBase.ToString("0.00", CultureInfo.InvariantCulture)"
+                                    data-ativo="@p.Ativo.ToString().ToLower()"
+                                    onclick="abrirEditarProc(this)">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <form asp-action="AlternarProcedimento" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <button type="submit" class="btn btn-sm @(p.Ativo ? "btn-outline-warning" : "btn-outline-success") me-1" title="Ativar/Desativar">
+                                    <i class="bi @(p.Ativo ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                </button>
+                            </form>
+                            <form asp-action="ExcluirProcedimento" method="post" class="d-inline" onsubmit="return confirm('Remover procedimento da tabela?');">
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL PROCEDIMENTO -->
+<div class="modal fade" id="modalProc" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SalvarProcedimento" method="post">
+                <input type="hidden" id="pId" name="id" value="0" />
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="pTitulo" style="color:#0b4f5c;">Novo Procedimento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Nome do Procedimento *</label>
+                        <input id="pNome" name="nome" class="form-control" placeholder="ex: Restauração em Resina Composta" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Categoria *</label>
+                        <input id="pCat" name="categoria" class="form-control" list="listaCats" placeholder="ex: Dentística" required />
+                        <datalist id="listaCats">
+                            <option value="Diagnóstico"></option>
+                            <option value="Preventiva"></option>
+                            <option value="Dentística"></option>
+                            <option value="Endodontia"></option>
+                            <option value="Periodontia"></option>
+                            <option value="Cirurgia"></option>
+                            <option value="Ortodontia"></option>
+                            <option value="Prótese / Implante"></option>
+                            <option value="Estética"></option>
+                        </datalist>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Valor Tabelado (R$) *</label>
+                        <input id="pValor" name="valorBase" class="form-control" placeholder="280,00" required />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="pAtivo" name="ativo" value="true" checked />
+                            <label class="form-check-label small" for="pAtivo">Disponível para seleção pelos dentistas</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-odonto fw-semibold">Salvar Procedimento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function abrirNovoProc() {
+        document.getElementById('pTitulo').textContent = 'Novo Procedimento';
+        document.getElementById('pId').value = '0';
+        document.getElementById('pNome').value = '';
+        document.getElementById('pCat').value = '';
+        document.getElementById('pValor').value = '';
+        document.getElementById('pAtivo').checked = true;
+        new bootstrap.Modal(document.getElementById('modalProc')).show();
+    }
+
+    function abrirEditarProc(b) {
+        document.getElementById('pTitulo').textContent = 'Editar Procedimento';
+        document.getElementById('pId').value = b.dataset.id;
+        document.getElementById('pNome').value = b.dataset.nome;
+        document.getElementById('pCat').value = b.dataset.cat;
+        document.getElementById('pValor').value = b.dataset.valor;
+        document.getElementById('pAtivo').checked = b.dataset.ativo === 'true';
+        new bootstrap.Modal(document.getElementById('modalProc')).show();
+    }
+</script>
+}
