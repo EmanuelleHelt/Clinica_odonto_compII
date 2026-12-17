@@ -134,25 +134,38 @@ namespace Clinica_odonto_compII.Controllers
         public IActionResult ExcluirConsulta(int id)
         {
             var medicoId = GetMedicoId();
-            if (medicoId == null) return RedirectToAction("Logout", "Login");
-
             var consulta = _db.Consultas
                 .Include(c => c.Receituarios)
                 .Include(c => c.Atestados)
                 .Include(c => c.PedidosExame)
-                .FirstOrDefault(c => c.Id == id && c.MedicoId == medicoId.Value);
+                .FirstOrDefault(c => c.Id == id && c.MedicoId == medicoId);
 
             if (consulta == null) return RedirectToAction("Index");
 
-            if (consulta.Finalizada || consulta.Receituarios.Any() || consulta.Atestados.Any() || consulta.PedidosExame.Any())
+            if (consulta.Finalizada)
             {
-                TempData["Erro"] = "Não é possível excluir consultas finalizadas ou com documentos clínicos já emitidos.";
+                TempData["Erro"] = "Não é possível excluir uma consulta já finalizada (RNF011).";
+                return RedirectToAction("Index");
+            }
+
+            bool temDocumentos = consulta.Receituarios.Any()
+                || consulta.Atestados.Any()
+                || consulta.PedidosExame.Any()
+                || _db.TermosConsentimento.Any(t => t.ConsultaId == id)
+                || _db.NotasFiscais.Any(n => n.ConsultaId == id)
+                || _db.ItensOrcamento.Any(i => i.ConsultaId == id)
+                || _db.Consultas.Any(c => c.ConsultaOrigemId == id);
+
+            if (temDocumentos)
+            {
+                TempData["Erro"] = "Exclusão bloqueada (RNF011): esta consulta já possui documentos clínicos, TCLE, orçamento, nota fiscal ou retorno vinculado.";
                 return RedirectToAction("Index");
             }
 
             _db.Consultas.Remove(consulta);
             _db.SaveChanges();
-            TempData["Sucesso"] = "Consulta/retorno removido e horário liberado.";
+
+            TempData["Sucesso"] = "Consulta excluída e horário liberado na agenda.";
             return RedirectToAction("Index");
         }
 
