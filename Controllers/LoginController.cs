@@ -30,12 +30,18 @@ namespace Clinica_odonto_compII.Controllers
                 .Include(u => u.Recepcionista)
                 .Include(u => u.Paciente)
                 .FirstOrDefault(u =>
-                    (u.Login.ToLower() == loginNorm || (u.Email != null && u.Email.ToLower() == loginNorm))
-                    && u.Senha == senha && u.Ativo);
+                    u.Login.ToLower() == loginNorm ||
+                    (u.Email != null && u.Email.ToLower() == loginNorm));
 
-            if (user == null)
+            if (user == null || !SenhaService.Verificar(senha ?? "", user.Senha))
             {
                 TempData["Erro"] = "Credenciais inválidas. O sistema não reconhece esse acesso.";
+                return RedirectToAction("Login");
+            }
+
+            if (!user.Ativo)
+            {
+                TempData["Erro"] = "Usuário inativo. Contate a Administração.";
                 return RedirectToAction("Login");
             }
 

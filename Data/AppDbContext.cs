@@ -2,6 +2,9 @@ using System;
 using System.Linq;
 using Clinica_odonto_compII.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Threading;
+using System.Threading.Tasks;
+using Clinica_odonto_compII.Services;
 
 namespace Clinica_odonto_compII.Data
 {

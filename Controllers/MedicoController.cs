@@ -218,10 +218,14 @@ namespace Clinica_odonto_compII.Controllers
             string[]? quantidade,
             string[]? posologiaTempo,
             string? cidCodigo,
-            bool enviadaHistorico = true)
+            bool enviadaHistorico = true,
+            bool confirmarRiscoClinico = false,
+            [FromServices] AuditoriaService? auditoria = null)
         {
             var medicoId = GetMedicoId();
-            var consulta = _db.Consultas.FirstOrDefault(c => c.Id == consultaId && c.MedicoId == medicoId);
+            var consulta = _db.Consultas
+                .Include(c => c.Paciente)
+                .FirstOrDefault(c => c.Id == consultaId && c.MedicoId == medicoId);
             if (consulta == null) return RedirectToAction("Index");
 
             if (consulta.Finalizada)
@@ -262,6 +266,17 @@ namespace Clinica_odonto_compII.Controllers
                 return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
             }
 
+            // ALERTA CRUZADO: ANAMNESE x RECEITUÁRIO
+            var alertasClinicos = SegurancaClinicaService.VerificarPrescricao(consulta.Paciente, itens);
+            if (alertasClinicos.Any() && !confirmarRiscoClinico)
+            {
+                auditoria?.Registrar(HttpContext, "Prescrição Bloqueada (Alerta Clínico)",
+                    $"Paciente: {consulta.Paciente?.Nome} | {string.Join(" || ", alertasClinicos)}");
+                TempData["Erro"] = "PRESCRIÇÃO BLOQUEADA POR SEGURANÇA CLÍNICA: " + string.Join(" | ", alertasClinicos) +
+                    " — Para sobrescrever sob sua responsabilidade técnica, marque a confirmação de ciência no formulário.";
+                return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
+            }
+
             _db.Receituarios.Add(new Receituario
             {
                 ConsultaId = consulta.Id,
@@ -280,8 +295,14 @@ namespace Clinica_odonto_compII.Controllers
             });
             _db.SaveChanges();
 
+            if (alertasClinicos.Any())
+            {
+                auditoria?.Registrar(HttpContext, "Prescrição Emitida com Ciência de Risco",
+                    $"Paciente: {consulta.Paciente?.Nome} | Alertas assumidos pelo profissional: {string.Join(" || ", alertasClinicos)}");
+            }
+
             TempData["Sucesso"] = $"Receituário ({tipo}) emitido com {itens.Count} medicamento(s)!" +
-                (enviadaHistorico ? " Enviado ao histórico do paciente (RNF019)." : "");
+                (alertasClinicos.Any() ? " (Ciência de alerta clínico registrada na auditoria.)" : "");
             return RedirectToAction("Atendimento", new { id = consultaId, aba = "documentos" });
         }
 

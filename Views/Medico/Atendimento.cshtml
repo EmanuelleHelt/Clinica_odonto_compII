@@ -451,7 +451,7 @@
                                     </div>
 
                                     <!-- LISTA DINÂMICA DE MEDICAMENTOS -->
-                                    <div class="col-12" id="listaItensReceita">
+                                    <div class="col-12" id="listaItensReceita" oninput="verificarAlertaClinicoReceita()">
                                         <div class="item-receita border rounded p-2 mb-2 bg-white">
                                             <div class="d-flex justify-content-between align-items-center mb-1">
                                                 <strong class="text-primary num-item-rec">Medicamento #1</strong>
@@ -483,7 +483,22 @@
                                         </div>
                                     </div>
                                     <div class="col-12">
-                                        <button type="submit" class="btn btn-sm btn-odonto fw-semibold w-100">
+                                        <!-- ALERTA CRUZADO EM TEMPO REAL (ANAMNESE x RECEITUÁRIO) -->
+                                        <div class="col-12 d-none" id="boxAlertaCruzado">
+                                            <div class="alert alert-danger border-start border-4 border-danger py-2 px-3 mb-0 small">
+                                                <div class="fw-bold mb-1">
+                                                    <i class="bi bi-shield-exclamation me-1"></i>Alerta Cruzado de Segurança Clínica (Anamnese × Prescrição)
+                                                </div>
+                                                <ul id="listaAlertasCruzados" class="mb-2 ps-3"></ul>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="confirmarRiscoClinico" value="true" id="chkConfirmarRisco" onchange="atualizarBotaoReceita()" />
+                                                    <label class="form-check-label fw-semibold" for="chkConfirmarRisco">
+                                                        Estou ciente do risco clínico e assumo responsabilidade técnica pela prescrição (registrado em Auditoria).
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <button type="submit" id="btnEmitirReceita" class="btn btn-sm btn-odonto fw-semibold w-100">
                                             <i class="bi bi-file-earmark-check me-1"></i> Emitir Receituário
                                         </button>
                                     </div>
@@ -1144,6 +1159,84 @@
     }
 
     function removerLinhaReceita(btn) {
+        // ==================== ALERTA CRUZADO ANAMNESE x RECEITUÁRIO ====================
+    const anamnesePacRaw = @Html.Raw(JsonSerializer.Serialize(Model.Paciente?.AnamneseAlertas ?? ""));
+    const alergiasObsRaw = @Html.Raw(JsonSerializer.Serialize(Model.Paciente?.AlergiasObs ?? ""));
+
+    function normTxt(t) {
+        return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    function verificarAlertaClinicoReceita() {
+        const anamnese = normTxt(anamnesePacRaw);
+        const obs = normTxt(alergiasObsRaw);
+        const inputs = document.querySelectorAll('#listaItensReceita input[name="medicamentoDose"]');
+        const alertas = [];
+
+        const beta = ['amoxicilina', 'ampicilina', 'penicilina', 'clavulan', 'benzetacil', 'cefalexina', 'cefadroxila'];
+        const outrosAtb = ['azitromicina', 'clindamicina', 'metronidazol', 'ciprofloxacino', 'eritromicina', 'tetraciclina', 'doxiciclina'];
+        const aines = ['ibuprofeno', 'nimesulida', 'diclofenaco', 'cetoprofeno', 'naproxeno', 'meloxicam', 'piroxicam', 'aas', 'acido acetilsalicilico', 'aspirina'];
+        const corticoides = ['dexametasona', 'prednisona', 'prednisolona', 'betametasona', 'hidrocortisona'];
+        const anest = ['lidocaina', 'mepivacaina', 'articaina', 'prilocaina', 'bupivacaina', 'anestesico'];
+        const restrGest = ['tetraciclina', 'doxiciclina', 'diazepam', 'alprazolam', 'lorazepam', 'clonazepam', 'codeina', 'tramadol', 'metronidazol'];
+
+        inputs.forEach(inp => {
+            const raw = inp.value.trim();
+            const med = normTxt(raw);
+            if (!med) return;
+
+            if (anamnese.includes('penicilina') || anamnese.includes('antibiotico')) {
+                if (beta.some(x => med.includes(x)))
+                    alertas.push(`<strong>${raw}</strong>: Anamnese indica Alergia a Penicilina/Antibiótico (beta-lactâmico contraindicado).`);
+                else if (outrosAtb.some(x => med.includes(x)))
+                    alertas.push(`<strong>${raw}</strong>: Paciente relata alergia a antibiótico; confirmar tolerância.`);
+            }
+            if (anamnese.includes('anestesico') && anest.some(x => med.includes(x)))
+                alertas.push(`<strong>${raw}</strong>: Paciente possui alerta de Alergia a Anestésico.`);
+            if (anamnese.includes('gestante')) {
+                if (aines.some(x => med.includes(x)))
+                    alertas.push(`<strong>${raw}</strong>: AINE contraindicado em gestantes.`);
+                if (restrGest.some(x => med.includes(x)))
+                    alertas.push(`<strong>${raw}</strong>: Fármaco com restrição gestacional.`);
+            }
+            if (anamnese.includes('anticoagulante') && aines.some(x => med.includes(x)))
+                alertas.push(`<strong>${raw}</strong>: Interação grave AINE × Anticoagulante (risco hemorrágico).`);
+            if ((anamnese.includes('hipertensao') || anamnese.includes('cardiopatia')) && aines.some(x => med.includes(x)))
+                alertas.push(`<strong>${raw}</strong>: Atenção em paciente hipertenso/cardiopata (AINE eleva PA).`);
+            if (anamnese.includes('diabetes') && corticoides.some(x => med.includes(x)))
+                alertas.push(`<strong>${raw}</strong>: Corticoide pode elevar a glicemia em paciente diabético.`);
+
+            if (obs) {
+                const primeira = med.split(/\s+/)[0] || '';
+                if (primeira.length >= 4 && obs.includes(primeira))
+                    alertas.push(`<strong>${raw}</strong>: Citado nas observações de alergias ("${alergiasObsRaw}").`);
+            }
+        });
+
+        const box = document.getElementById('boxAlertaCruzado');
+        const ul = document.getElementById('listaAlertasCruzados');
+        const chk = document.getElementById('chkConfirmarRisco');
+        if (!box || !ul) return;
+
+        if (alertas.length > 0) {
+            ul.innerHTML = alertas.map(a => `<li>${a}</li>`).join('');
+            box.classList.remove('d-none');
+        } else {
+            ul.innerHTML = '';
+            box.classList.add('d-none');
+            if (chk) chk.checked = false;
+        }
+        atualizarBotaoReceita();
+        }
+
+    function atualizarBotaoReceita() {
+        const box = document.getElementById('boxAlertaCruzado');
+        const chk = document.getElementById('chkConfirmarRisco');
+        const btn = document.getElementById('btnEmitirReceita');
+        if (!box || !btn) return;
+        const temAlerta = !box.classList.contains('d-none');
+        btn.disabled = temAlerta && !(chk && chk.checked);
+    }
         btn.closest('.item-receita')?.remove();
         renumerarItensReceita();
     }
