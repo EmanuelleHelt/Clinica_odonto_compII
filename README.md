@@ -174,3 +174,137 @@ Clinica_odonto_compII/
 * **Validação Sanitária e Segurança Farmacológica (ANVISA):** suporte a múltiplos medicamentos por receita com teto legal de 3 substâncias para **Controle Especial — Lista C1 (Portaria SVS/MS nº 344/1998)**, sinalização para **Antimicrobianos (RDC nº 471/2021)** e cruzamento automático entre Anamnese e fármacos prescritos.
 * **Segregação Financeira e Homologação Fiscal:** preços e teto de desconto pertencem à Administração; orçamento ao Dentista; cobrança e faturamento fiscal à Secretaria somente após finalização da consulta. Notas fiscais de homologação exibem aviso legal de ausência de valor fiscal até emissão nos portais governamentais e jamais são excluídas fisicamente (apenas canceladas com justificativa auditada).
 * **Rastreabilidade:** alterações de tabela de preços, política de descontos, bloqueios ou sobreescritas de risco clínico, triagem, baixas de caixa, emissões/cancelamentos/vínculos de NFS-e, assinaturas de TCLE, gestão de usuários e exportações são registrados na tabela `LogsAuditoria`.
+## Diagrama de Classes (Orientação a Objetos)
+
+```mermaid
+classDiagram
+    direction LR
+    %% ===== HERANÇA E INFRAESTRUTURA OO =====
+    class DbContext {
+        <<EF Core>>
+        +SaveChanges() int
+    }
+    class AppDbContext {
+        +DbSet~Usuario~ Usuarios
+        +DbSet~Paciente~ Pacientes
+        +DbSet~Consulta~ Consultas
+        +DbSet~NotaFiscalServico~ NotasFiscais
+        +DbSet~TermoConsentimento~ TermosConsentimento
+        +SaveChanges() int
+        -AplicarHashEmSenhas() void
+    }
+    class ActionFilterAttribute {
+        <<ASP.NET Core>>
+        +OnActionExecuting() void
+    }
+    class PapelAttribute {
+        -string[] _papeis
+        +OnActionExecuting() void
+    }
+
+    DbContext <|-- AppDbContext : herança + override
+    ActionFilterAttribute <|-- PapelAttribute : herança + override
+
+    %% ===== ENTIDADES DE DOMÍNIO =====
+    class Usuario {
+        +int Id
+        +string Login
+        +string Senha
+        +string Papel
+        +bool Ativo
+    }
+    class Paciente {
+        +int Id
+        +string Nome
+        +string Cpf
+        +string AnamneseAlertas
+        +string OdontogramaJson
+        +bool Ativo
+    }
+    class Medico {
+        +int Id
+        +string Nome
+        +string Cro
+        +string Especialidade
+        +string ProntuarioBase
+    }
+    class Recepcionista {
+        +int Id
+        +string Nome
+        +string Cpf
+    }
+    class Consulta {
+        +int Id
+        +DateTime Data
+        +string Horario
+        +string StatusValidacao
+        +bool Finalizada
+        +string ClassificacaoAsa
+        +decimal DescontoPercentual
+    }
+    class Receituario {
+        +int Id
+        +string TipoReceita
+        +string ItensJson
+        +string CidCodigo
+        +ObterItens() List~ItemReceita~
+    }
+    class ItemOrcamento {
+        +int Id
+        +string Procedimento
+        +decimal Valor
+        +string Status
+    }
+    class TermoConsentimento {
+        +int Id
+        +string TituloProcedimento
+        +string AssinaturaBase64
+        +bool Assinado
+        +string HashIntegridade
+    }
+    class NotaFiscalServico {
+        +int Id
+        +int NumeroRps
+        +decimal ValorLiquido
+        +decimal AliquotaIss
+        +decimal ValorIss
+        +string ChaveHash
+        +string Status
+    }
+
+    %% ===== SERVIÇOS (ENCAPSULAMENTO DE REGRAS) =====
+    class AgendaService {
+        +HorarioRespeitaAntecedencia() bool
+        +ObterHorariosLivres() List~string~
+        +Agendar() Consulta
+    }
+    class SegurancaClinicaService {
+        +VerificarPrescricao(Paciente, Itens) List~string~
+    }
+    class SenhaService {
+        +Hash(string) string
+        +Verificar(string, string) bool
+    }
+    class AuditoriaService {
+        +Registrar(Context, string, string) void
+    }
+
+    %% ===== RELACIONAMENTOS =====
+    Usuario "1" --> "0..1" Paciente
+    Usuario "1" --> "0..1" Medico
+    Usuario "1" --> "0..1" Recepcionista
+    Paciente "1" --> "*" Consulta
+    Medico "1" --> "*" Consulta
+    Consulta "1" --> "*" Receituario
+    Consulta "1" --> "*" ItemOrcamento
+    Consulta "1" --> "*" TermoConsentimento
+    Consulta "1" --> "*" NotaFiscalServico
+
+    AppDbContext ..> SenhaService : usa
+    AgendaService ..> Consulta : valida e cria
+    SegurancaClinicaService ..> Paciente : cruza anamnese
+    SegurancaClinicaService ..> Receituario : valida fármacos
+
+```
+
+    
